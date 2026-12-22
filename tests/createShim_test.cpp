@@ -160,5 +160,17 @@ int main()
     }
 #endif
 
+#ifndef _WIN32
+    {
+        kLog << "Test: signals";
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { KSTRING("--create"s), KSTRING("test_signal"s), "/bin/sh"s }),
+                0);
+        TEST_EQ(KShimLib::run(KShimData("/bin/sh"),
+                              { "-c"s, "./test_signal -c 'kill -TERM $$'; exit $?"s }),
+                143);
+    }
+#endif
+
     kLog << "End";
 }

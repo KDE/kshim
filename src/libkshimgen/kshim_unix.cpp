@@ -30,6 +30,7 @@
 #include <sys/stat.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <cerrno>
 #include <cstring>
 
 #ifdef __APPLE__
@@ -45,6 +46,51 @@
 #endif
 
 extern char **environ;
+
+namespace {
+struct Command
+{
+    std::string app;
+    std::vector<std::string> args;
+
+    std::vector<char *> argv()
+    {
+        std::vector<char *> out;
+        out.reserve(args.size() + 1);
+        for (auto &arg : args) {
+            out.push_back(arg.data());
+        }
+        // the args need to end with a null pointer
+        out.push_back(nullptr);
+        return out;
+    }
+};
+
+Command prepareCommand(const KShimData &data, const std::vector<KShimLib::string_view> &args)
+{
+    for (auto &var : data.env()) {
+        kLog << "setenv: " << var.first << "=" << var.second;
+        if (var.second.empty()) {
+            unsetenv(var.first.data());
+        } else {
+            setenv(var.first.data(), var.second.data(), true);
+        }
+    }
+    Command command;
+    command.app = data.appAbsWithOverride().native();
+    command.args.push_back(data.isKeepArgv0Enabled() ? KShimLib::binaryName().native()
+                                                     : command.app);
+    command.args.insert(command.args.end(), data.args().cbegin(), data.args().cend());
+    command.args.insert(command.args.end(), args.cbegin(), args.cend());
+
+    auto log = kLog << "Command:";
+    log << command.app;
+    for (const auto &arg : command.args) {
+        log << " " << arg;
+    }
+    return command;
+}
+}
 
 std::filesystem::path KShimLib::binaryName()
 {
@@ -87,45 +133,10 @@ std::filesystem::path KShimLib::binaryName()
 
 int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view> &args)
 {
-    for (auto &var : data.env()) {
-        kLog << "setenv: " << var.first << "=" << var.second;
-        if (var.second.empty()) {
-            unsetenv(var.first.data());
-        } else {
-            setenv(var.first.data(), var.second.data(), true);
-        }
-    }
-    std::vector<char *> arguments;
-    auto addArg = [&arguments](const KShimLib::string_view &s) {
-        arguments.push_back(const_cast<char *>(s.data()));
-    };
-    // we need to copy the string as we only pass a pointer to posix_spawn
-    const auto app = data.appAbsWithOverride().native();
-    auto argv0 = app;
-    if (data.isKeepArgv0Enabled()) {
-        argv0 = KShimLib::binaryName().native();
-    }
-    addArg(argv0);
-    for (const auto &s : data.args()) {
-        addArg(s);
-    }
-    for (const auto &s : args) {
-        addArg(s);
-    }
-    // the args need to end with a null pointer
-    arguments.push_back(nullptr);
-
-    {
-        auto log = kLog << "Command:";
-        log << app;
-        for (const char *s : arguments) {
-            if (s) {
-                log << " " << s;
-            }
-        }
-    }
+    auto command = prepareCommand(data, args);
     pid_t pid;
-    int status = posix_spawn(&pid, app.data(), nullptr, nullptr, arguments.data(), environ);
+    int status = posix_spawn(&pid, command.app.data(), nullptr, nullptr, command.argv().data(),
+                             environ);
     if (status == 0) {
         if (waitpid(pid, &status, 0) != -1) {
             if (WIFEXITED(status)) {
@@ -146,6 +157,14 @@ int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view
     } else {
         kLog2(KLog::Type::Error) << "KShim: posix_spawn: " << strerror(status);
     }
+    return -1;
+}
+
+int KShimLib::exec(const KShimData &data, const std::vector<KShimLib::string_view> &args)
+{
+    auto command = prepareCommand(data, args);
+    execve(command.app.data(), command.argv().data(), environ);
+    kLog2(KLog::Type::Error) << "KShim: execve: " << strerror(errno);
     return -1;
 }
 

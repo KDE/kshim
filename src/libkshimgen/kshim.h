@@ -41,6 +41,12 @@ class KShimData;
 
 namespace KShimLib {
 int run(const KShimData &data, const std::vector<KShimLib::string_view> &args);
+/***
+ * Replace the current process with the target.
+ * On Windows this is the same as run.
+ * Only returns on failure or on Windows.
+ */
+int exec(const KShimData &data, const std::vector<KShimLib::string_view> &args);
 std::filesystem::path binaryName();
 KShimLib::string getenv(const KShimLib::string_view &var,
                         const KShimLib::string_view &fallback = {});

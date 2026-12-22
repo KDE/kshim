@@ -134,6 +134,11 @@ int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view
     return static_cast<int>(exitCode);
 }
 
+int KShimLib::exec(const KShimData &data, const std::vector<KShimLib::string_view> &args)
+{
+    return run(data, args);
+}
+
 KShimLib::string KShimLib::getenv(const KShimLib::string_view &var,
                                   const KShimLib::string_view &fallback)
 {
