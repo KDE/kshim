@@ -95,7 +95,7 @@ std::vector<char> readBinary([[maybe_unused]] bool createGuiApplication,
         name = "bin/kshimgui"s + std::string(KShimLib::exeSuffix);
     }
 #endif
-    if (!architecture.empty() && architecture != KSHIM_NATIVE_ARCHITECTURE) {
+    if (!architecture.empty()) {
         name = "shims/" + architecture + "/" + name;
     }
     const auto filesystem = cmrc::KShimEmbeddeResource::get_filesystem();
@@ -164,8 +164,9 @@ bool KShimGen::createShim(const KShimLib::string_view &appName, const std::files
 #ifndef __APPLE__
     if (!architecture.empty()) {
         arch = normaliseArchitecture(architecture);
-        if (arch != KSHIM_NATIVE_ARCHITECTURE
-            && !cmrc::KShimEmbeddeResource::get_filesystem().is_directory("shims/" + arch)) {
+        if (arch == KSHIM_NATIVE_ARCHITECTURE) {
+            arch.clear();
+        } else if (!cmrc::KShimEmbeddeResource::get_filesystem().is_directory("shims/" + arch)) {
             kLog2(KLog::Type::Error) << "Unsupported architecture: " << architecture
                                      << ", available: " << availableArchitectures();
             return false;

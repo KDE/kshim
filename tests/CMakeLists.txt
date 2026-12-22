@@ -16,7 +16,9 @@ add_kshim_test(binaryName)
 add_kshim_test(createShim)
 target_include_directories(createShim_test PRIVATE ${PROJECT_SOURCE_DIR}/src/3dparty/)
 add_dependencies(createShim_test dump_args)
-list(JOIN KSHIM_EMBEDDED_ARCHITECTURES "," EMBEDDED_ARCHITECTURES)
-target_compile_definitions(createShim_test PRIVATE
-    KSHIM_NATIVE_ARCHITECTURE="${KSHIM_NATIVE_ARCHITECTURE}"
-    KSHIM_EMBEDDED_ARCHITECTURES="${EMBEDDED_ARCHITECTURES}")
+if (NOT APPLE)
+    list(JOIN KSHIM_EMBEDDED_ARCHITECTURES "," EMBEDDED_ARCHITECTURES)
+    target_compile_definitions(createShim_test PRIVATE
+        KSHIM_NATIVE_ARCHITECTURE="${KSHIM_NATIVE_ARCHITECTURE}"
+        KSHIM_EMBEDDED_ARCHITECTURES="${EMBEDDED_ARCHITECTURES}")
+endif()
