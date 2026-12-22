@@ -20,7 +20,9 @@ On Linux and Windows, shims for additional architectures can be embedded:
 > kshimgen --create shim target --arch arm64
 ```
 
-`KSHIM_EXTRA_ARCHITECTURES` is a list of `x86_64`, `x86_32`, `arm64` and `arm32`.
+`KSHIM_EXTRA_ARCHITECTURES` is a list of `x86_64`, `x86_32`, `arm64` and `arm32`. The build fails if one of them can't be built.
+
+With `auto` all architectures the installed compilers can build are added, others are skipped. The result depends on the machine, so list the architectures you rely on, e.g. `arm64;auto`.
 
 - MSVC: the matching compiler and libraries of the same Visual Studio installation are used.
 - GCC and Clang: `<triple>-g++` or `<triple>-clang++` is used, e.g. `aarch64-linux-gnu-g++`. If neither exists, Clang falls back to its own cross compilation support.

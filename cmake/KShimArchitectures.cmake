@@ -35,7 +35,8 @@ function(_kshim_msvc_toolchain_args out arch)
     set(msvc_x86_32 x86)
     set(msvc_arm64 arm64)
     if (NOT DEFINED msvc_${arch})
-        message(FATAL_ERROR "MSVC can't target ${arch}")
+        set(${out}_ERROR "MSVC can't target ${arch}." PARENT_SCOPE)
+        return()
     endif()
     set(msvc_arch ${msvc_${arch}})
 
@@ -43,8 +44,9 @@ function(_kshim_msvc_toolchain_args out arch)
     get_filename_component(host_dir "${host_dir}" DIRECTORY)
     set(compiler "${host_dir}/${msvc_arch}/cl.exe")
     if (NOT EXISTS "${compiler}")
-        message(FATAL_ERROR "No MSVC compiler for ${arch}: ${compiler} does not exist. "
-            "Install the ${arch} build tools or set KSHIM_CMAKE_ARGS_${arch}.")
+        set(${out}_ERROR "No MSVC compiler for ${arch}: ${compiler} does not exist. \
+Install the ${arch} build tools or set KSHIM_CMAKE_ARGS_${arch}." PARENT_SCOPE)
+        return()
     endif()
 
     file(TO_CMAKE_PATH "$ENV{LIB}" lib_dirs)
@@ -52,7 +54,7 @@ function(_kshim_msvc_toolchain_args out arch)
     foreach(dir IN LISTS lib_dirs)
         string(REGEX REPLACE "/(x64|x86|arm64)/?$" "/${msvc_arch}" arch_dir "${dir}")
         if (NOT arch_dir STREQUAL dir AND IS_DIRECTORY "${arch_dir}")
-            string(APPEND linker_flags " /LIBPATH:\\\"${arch_dir}\\\"")
+            string(APPEND linker_flags " /LIBPATH:\"${arch_dir}\"")
         endif()
     endforeach()
     string(STRIP "${linker_flags}" linker_flags)
@@ -76,7 +78,8 @@ function(_kshim_gnu_toolchain_args out arch)
         set(abi linux-gnu)
     endif()
     if (NOT DEFINED cpu_${arch})
-        message(FATAL_ERROR "Unknown architecture ${arch}, set KSHIM_CMAKE_ARGS_${arch}.")
+        set(${out}_ERROR "Unknown architecture ${arch}, set KSHIM_CMAKE_ARGS_${arch}." PARENT_SCOPE)
+        return()
     endif()
     set(triple ${cpu_${arch}}-${abi})
 
@@ -91,12 +94,12 @@ function(_kshim_gnu_toolchain_args out arch)
             "-DCMAKE_CXX_COMPILER_TARGET:STRING=${triple}"
             PARENT_SCOPE)
     else()
-        message(FATAL_ERROR "No compiler for ${arch} found, "
-            "install ${triple}-g++ or set KSHIM_CMAKE_ARGS_${arch}.")
+        set(${out}_ERROR "No compiler for ${arch} found, \
+install ${triple}-g++ or set KSHIM_CMAKE_ARGS_${arch}." PARENT_SCOPE)
     endif()
 endfunction()
 
-function(kshim_add_architecture arch)
+function(_kshim_toolchain_args out arch)
     if (DEFINED KSHIM_CMAKE_ARGS_${arch})
         set(toolchain_args ${KSHIM_CMAKE_ARGS_${arch}})
     elseif (MSVC)
@@ -110,6 +113,70 @@ function(kshim_add_architecture arch)
     set(processor_arm64 aarch64)
     set(processor_arm32 arm)
 
+    set(${out}
+        "-DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}"
+        "-DCMAKE_MAKE_PROGRAM:FILEPATH=${CMAKE_MAKE_PROGRAM}"
+        "-DCMAKE_SYSTEM_NAME:STRING=${CMAKE_SYSTEM_NAME}"
+        "-DCMAKE_SYSTEM_PROCESSOR:STRING=${processor_${arch}}"
+        ${toolchain_args}
+        PARENT_SCOPE)
+    set(${out}_ERROR "${toolchain_args_ERROR}" PARENT_SCOPE)
+endfunction()
+
+function(_kshim_can_link out arch)
+    set(args ${ARGN})
+    if ("${KSHIM_LINKABLE_${arch}}" STREQUAL "${args}")
+        set(${out} ON PARENT_SCOPE)
+        return()
+    endif()
+    set(${out} OFF PARENT_SCOPE)
+    set(binary_dir ${PROJECT_BINARY_DIR}/shims/${arch}-test)
+    file(REMOVE_RECURSE ${binary_dir})
+    execute_process(
+        COMMAND ${CMAKE_COMMAND} -S ${PROJECT_SOURCE_DIR}/cmake/test_architecture -B ${binary_dir}
+            -G ${CMAKE_GENERATOR} ${args}
+        RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
+    if (result EQUAL 0)
+        execute_process(COMMAND ${CMAKE_COMMAND} --build ${binary_dir}
+            RESULT_VARIABLE result OUTPUT_QUIET ERROR_QUIET)
+    endif()
+    if (result EQUAL 0)
+        set(KSHIM_LINKABLE_${arch} "${args}" CACHE INTERNAL "")
+        set(${out} ON PARENT_SCOPE)
+    endif()
+endfunction()
+
+function(kshim_detect_architectures out)
+    set(found)
+    if (WIN32 OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        foreach(arch IN ITEMS x86_64 x86_32 arm64 arm32)
+            if (arch STREQUAL KSHIM_NATIVE_ARCHITECTURE OR arch IN_LIST ARGN)
+                continue()
+            endif()
+            _kshim_toolchain_args(args ${arch})
+            if (args_ERROR)
+                message(STATUS "Skipping ${arch} shims: ${args_ERROR}")
+                continue()
+            endif()
+            _kshim_can_link(can_link ${arch} ${args})
+            if (can_link)
+                list(APPEND found ${arch})
+            else()
+                message(STATUS "Skipping ${arch} shims: the compiler can't link a test program, \
+see ${PROJECT_BINARY_DIR}/shims/${arch}-test")
+            endif()
+        endforeach()
+    endif()
+    set(${out} ${found} PARENT_SCOPE)
+endfunction()
+
+function(kshim_add_architecture arch)
+    _kshim_toolchain_args(args ${arch})
+    if (args_ERROR)
+        message(FATAL_ERROR "${args_ERROR}")
+    endif()
+    string(REPLACE "\"" "\\\"" args "${args}")
+
     set(shims kshim)
     if (WIN32)
         list(APPEND shims kshimgui)
@@ -122,13 +189,9 @@ function(kshim_add_architecture arch)
         SOURCE_DIR ${PROJECT_SOURCE_DIR}
         BINARY_DIR ${binary_dir}
         CMAKE_CACHE_ARGS
-            -DCMAKE_BUILD_TYPE:STRING=${CMAKE_BUILD_TYPE}
-            -DCMAKE_MAKE_PROGRAM:FILEPATH=${CMAKE_MAKE_PROGRAM}
-            -DCMAKE_SYSTEM_NAME:STRING=${CMAKE_SYSTEM_NAME}
-            -DCMAKE_SYSTEM_PROCESSOR:STRING=${processor_${arch}}
+            ${args}
             -DKSHIM_DISABLE_SHIMGEN:BOOL=ON
             -DBUILD_TESTING:BOOL=OFF
-            ${toolchain_args}
         BUILD_ALWAYS ON
         BUILD_BYPRODUCTS ${shims}
         INSTALL_COMMAND ""
