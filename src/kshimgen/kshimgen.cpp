@@ -27,6 +27,7 @@
 #include "kshimgen_p.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 
 #ifndef _WIN32
@@ -49,16 +50,54 @@ std::filesystem::path normaliseApplicationName(const std::filesystem::path &app)
 #endif
 }
 
-std::vector<char> readBinary(bool createGuiApplication)
+#ifndef __APPLE__
+std::string normaliseArchitecture(const KShimLib::string_view &arch)
+{
+    std::string out(arch.size(), 0);
+    std::transform(arch.cbegin(), arch.cend(), out.begin(), [](KShimLib::char_t c) {
+        const auto code = static_cast<unsigned int>(c);
+        return code < 128 ? static_cast<char>(std::tolower(static_cast<int>(code))) : '?';
+    });
+    if (out == "amd64" || out == "x64") {
+        return "x86_64";
+    }
+    if (out == "x86" || out == "i386" || out == "i686") {
+        return "x86_32";
+    }
+    if (out == "aarch64") {
+        return "arm64";
+    }
+    if (out == "arm") {
+        return "arm32";
+    }
+    return out;
+}
+
+std::string availableArchitectures()
+{
+    std::string out = KSHIM_NATIVE_ARCHITECTURE;
+    const auto filesystem = cmrc::KShimEmbeddeResource::get_filesystem();
+    if (filesystem.exists("shims")) {
+        for (const auto &entry : filesystem.iterate_directory("shims")) {
+            out += ", " + entry.filename();
+        }
+    }
+    return out;
+}
+#endif
+
+std::vector<char> readBinary([[maybe_unused]] bool createGuiApplication,
+                             const std::string &architecture)
 {
     std::string name = "bin/kshim"s + std::string(KShimLib::exeSuffix);
 #ifdef _WIN32
     if (createGuiApplication) {
         name = "bin/kshimgui"s + std::string(KShimLib::exeSuffix);
     }
-#else
-    (void)createGuiApplication;
 #endif
+    if (!architecture.empty() && architecture != KSHIM_NATIVE_ARCHITECTURE) {
+        name = "shims/" + architecture + "/" + name;
+    }
     const auto filesystem = cmrc::KShimEmbeddeResource::get_filesystem();
     const auto binary = filesystem.open(name);
     return std::vector<char>(binary.begin(), binary.end());
@@ -113,8 +152,21 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
 bool KShimGen::createShim(const KShimLib::string_view &appName, const std::filesystem::path &target,
                           const std::vector<KShimLib::string_view> &args,
                           const std::vector<KShimLib::string_view> &_env, bool createGuiApplication,
-                          bool enableEnvOverride, bool keepArg0)
+                          bool enableEnvOverride, bool keepArg0,
+                          [[maybe_unused]] const KShimLib::string_view &architecture)
 {
+    std::string arch;
+#ifndef __APPLE__
+    if (!architecture.empty()) {
+        arch = normaliseArchitecture(architecture);
+        if (arch != KSHIM_NATIVE_ARCHITECTURE
+            && !cmrc::KShimEmbeddeResource::get_filesystem().is_directory("shims/" + arch)) {
+            kLog2(KLog::Type::Error) << "Unsupported architecture: " << architecture
+                                     << ", available: " << availableArchitectures();
+            return false;
+        }
+    }
+#endif
     std::vector<std::pair<KShimLib::string_view, KShimLib::string_view>> env;
     env.reserve(_env.size());
     for (const auto &e : _env) {
@@ -128,7 +180,7 @@ bool KShimGen::createShim(const KShimLib::string_view &appName, const std::files
     shimData.setEnv(env);
     shimData.setEnvOverrideEnabled(enableEnvOverride);
     shimData.setKeepArgv0Enabled(keepArg0);
-    std::vector<char> binary = readBinary(createGuiApplication);
+    std::vector<char> binary = readBinary(createGuiApplication, arch);
     if (!binary.empty()) {
         return writeBinary(outApp, shimData, std::move(binary));
     }
@@ -139,6 +191,7 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
 {
     KShimLib::string_view target;
     KShimLib::string_view app;
+    KShimLib::string_view architecture;
     std::vector<KShimLib::string_view> arguments;
     std::vector<KShimLib::string_view> env;
     bool gui = false;
@@ -153,6 +206,10 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
                 << "--enable-env-override\t\t\twhether to allow overriding the target with "
                    "the env var KSHIM_shim\n"
                 << "--keep-argv0\t\t\t\twhether to keep the original arg0 (emulates symlinks)\n"
+#ifndef __APPLE__
+                << "--arch arch\t\t\t\tthe architecture of the shim, available: "
+                << availableArchitectures() << "\n"
+#endif
 #ifdef _WIN32
                 << "--gui\t\t\t\t\tcreate a gui application (only supported on Windows)\n"
 #endif
@@ -186,6 +243,10 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
                 arguments.push_back(nextArg(it, KSTRING("")));
             }
             break;
+#ifndef __APPLE__
+        } else if (arg == KSTRING("--arch")) {
+            architecture = nextArg(it, KSTRING("--arch arch"));
+#endif
 #ifdef _WIN32
         } else if (arg == KSTRING("--gui")) {
             gui = true;
@@ -209,7 +270,8 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
         }
     }
     if (!target.empty()) {
-        return KShimGen::createShim(app, target, arguments, env, gui, enableEnvOverride, keepArgv0)
+        return KShimGen::createShim(app, target, arguments, env, gui, enableEnvOverride, keepArgv0,
+                                    architecture)
                 ? 0
                 : -1;
     }

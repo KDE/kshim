@@ -28,6 +28,8 @@
 
 #include "nlohmann/json.hpp"
 
+#include <map>
+
 namespace {
 
 // dump_args create a json file that we parse
@@ -41,6 +43,38 @@ auto readArgs()
 
     return json["args"].get<std::vector<std::string>>();
 }
+
+#ifndef __APPLE__
+uint16_t readMachine(const std::filesystem::path &binary)
+{
+    std::ifstream in(binary, std::ios::binary);
+    auto read16 = [&in](std::streamoff offset) {
+        unsigned char data[2] = {};
+        in.seekg(offset);
+        in.read(reinterpret_cast<char *>(data), sizeof(data));
+        return static_cast<uint16_t>(data[0] | data[1] << 8);
+    };
+#ifdef _WIN32
+    return read16(read16(0x3c) + 4);
+#else
+    return read16(18);
+#endif
+}
+
+uint16_t expectedMachine(const std::string &arch)
+{
+#ifdef _WIN32
+    static const std::map<std::string, uint16_t> machines = {
+        { "x86_64", 0x8664 }, { "x86_32", 0x14c }, { "arm64", 0xaa64 }, { "arm32", 0x1c4 }
+    };
+#else
+    static const std::map<std::string, uint16_t> machines = {
+        { "x86_64", 62 }, { "x86_32", 3 }, { "arm64", 183 }, { "arm32", 40 }
+    };
+#endif
+    return machines.at(arch);
+}
+#endif
 }
 int main()
 {
@@ -88,6 +122,43 @@ int main()
         TEST_EQ(std::filesystem::path(args[0]), test);
         TEST_EQ(args[1], "-h");
     }
+
+#ifndef __APPLE__
+    {
+        kLog << "Test: --arch";
+        std::stringstream archs(KSHIM_NATIVE_ARCHITECTURE "," KSHIM_EMBEDDED_ARCHITECTURES);
+        std::string arch;
+        while (std::getline(archs, arch, ',')) {
+            const KShimLib::string archArg(arch.cbegin(), arch.cend());
+            const auto name = KSTRING("test_"s) + archArg;
+            const auto shim = (std::filesystem::current_path() / name)
+                                      .replace_extension(KShimLib::exeSuffix);
+            TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                                  { KSTRING("--create"s), name, dump_args.native(),
+                                    KSTRING("--arch"s), archArg }),
+                    0);
+            TEST_EQ(readMachine(shim), expectedMachine(arch));
+        }
+
+        const std::string nativeName = KSHIM_NATIVE_ARCHITECTURE;
+        const KShimLib::string nativeArch(nativeName.cbegin(), nativeName.cend());
+        const auto native = (std::filesystem::current_path()
+                             / (KSTRING("test_"s) + nativeArch))
+                                    .replace_extension(KShimLib::exeSuffix);
+        TEST_EQ(KShimLib::run(native, { KSTRING("-h"s) }), 0);
+        TEST_EQ(readArgs()[1], "-h");
+
+        const auto unsupported = (std::filesystem::current_path() / KSTRING("test_unsupported"s))
+                                         .replace_extension(KShimLib::exeSuffix);
+        const bool created = KShimLib::run(KShimData(kshimgen),
+                                           { KSTRING("--create"s), KSTRING("test_unsupported"s),
+                                             dump_args.native(), KSTRING("--arch"s),
+                                             KSTRING("pdp11"s) })
+                == 0;
+        TEST_EQ(created, false);
+        TEST_EQ(KShimLib::exists(unsupported), false);
+    }
+#endif
 
     kLog << "End";
 }

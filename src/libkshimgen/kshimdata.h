@@ -28,6 +28,7 @@
 
 #include "kshim.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -35,9 +36,9 @@
 // don't make const to prevent optimisation
 struct KShimPayLoad
 {
-    // an initialised data array starts with an size_t with the size of the payload
+    // an initialised data array starts with an uint64_t with the size of the payload
     // followed by the formated payload
-    size_t size;
+    uint64_t size;
     uint8_t cmd[KShimLib::DataStorageSize];
 };
 #endif

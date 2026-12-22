@@ -9,6 +9,7 @@ else()
     endif()
     target_compile_definitions(kshimgen PRIVATE KSHIM_MULTI_ARCH_COUNT=${KSHIM_MULTI_ARCH_COUNT})
 endif()
+target_compile_definitions(kshimgen PRIVATE KSHIM_NATIVE_ARCHITECTURE="${KSHIM_NATIVE_ARCHITECTURE}")
 target_link_libraries(kshimgen PRIVATE libkshimgen kshim_embedded_resource)
 
 install(TARGETS kshimgen RUNTIME DESTINATION bin)

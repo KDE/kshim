@@ -32,7 +32,8 @@ int main(const std::vector<KShimLib::string_view> &args);
 bool createShim(const KShimLib::string_view &appName, const std::filesystem::path &target,
                 const std::vector<KShimLib::string_view> &args,
                 const std::vector<KShimLib::string_view> &env, bool createGuiApplication,
-                bool enableEnvOverride, bool keepArg0);
+                bool enableEnvOverride, bool keepArg0,
+                const KShimLib::string_view &architecture = {});
 }
 
 #endif // KSHIMGEN_H

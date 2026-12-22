@@ -6,9 +6,25 @@ KShimgen 0.6.0:
 --create shim target                    Create a shim
 --env key=val                           additional environment varriables for the shim
 --enable-env-override                   whether to allow overriding the target with the env var KSHIM_shim
+--arch arch                             the architecture of the shim (Linux and Windows)
 --gui                                   create a gui application (only supported on Windows)
 -- arg1 arg2 arg3...                    arguments that get passed to the target
 ```
+
+## Shims for multiple architectures
+By default `kshimgen` can only create shims for the architecture it was built for.
+On Linux and Windows, shims for additional architectures can be embedded:
+
+```
+> cmake -DKSHIM_EXTRA_ARCHITECTURES=arm64 ...
+> kshimgen --create shim target --arch arm64
+```
+
+`KSHIM_EXTRA_ARCHITECTURES` is a list of `x86_64`, `x86_32`, `arm64` and `arm32`.
+
+- MSVC: the matching compiler and libraries of the same Visual Studio installation are used.
+- GCC and Clang: `<triple>-g++` or `<triple>-clang++` is used, e.g. `aarch64-linux-gnu-g++`. If neither exists, Clang falls back to its own cross compilation support.
+- To use a different toolchain set `KSHIM_CMAKE_ARGS_<arch>`, e.g. `-DKSHIM_CMAKE_ARGS_arm64=-DCMAKE_CXX_COMPILER:FILEPATH=/opt/arm64/bin/g++`.
 
 ## Architecture
 The project consists out of two main components:
