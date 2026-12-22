@@ -151,6 +151,12 @@ KLog &operator<<(KLog &log, const std::string &t)
     return log;
 }
 
+bool KShimLib::isCurrentBinary(const std::filesystem::path &path)
+{
+    std::error_code error;
+    return path == binaryName() || std::filesystem::equivalent(path, binaryName(), error);
+}
+
 KShimLib::string KShimLib::quoteArgs(const std::vector<KShimLib::string_view> &args)
 {
     KShimLib::stringstream command;

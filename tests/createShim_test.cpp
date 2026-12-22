@@ -172,5 +172,24 @@ int main()
     }
 #endif
 
+#ifndef _WIN32
+    {
+        kLog << "Test: a shim must not find itself through a symlink";
+        const auto dir = std::filesystem::current_path() / "test_self";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir / "real");
+        std::filesystem::create_directory_symlink("real", dir / "link");
+        const auto shim = dir / "real/test_loop";
+        TEST_EQ(KShimLib::run(KShimData(kshimgen), { "--create"s, shim.native(), "test_loop"s }),
+                0);
+        KShimData data(shim);
+        data.addEnvVar({ "PATH", (dir / "link").native() });
+        const auto path = KShimLib::getenv("PATH");
+        const bool started = KShimLib::run(data, {}) == 0;
+        setenv("PATH", path.data(), true);
+        TEST_EQ(started, false);
+    }
+#endif
+
     kLog << "End";
 }

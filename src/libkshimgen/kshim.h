@@ -51,6 +51,10 @@ std::filesystem::path binaryName();
 KShimLib::string getenv(const KShimLib::string_view &var,
                         const KShimLib::string_view &fallback = {});
 bool exists(const std::filesystem::path &path);
+/***
+ * Whether path refers to the running binary, also when reached through links
+ */
+bool isCurrentBinary(const std::filesystem::path &path);
 
 std::filesystem::path findInPath(const std::filesystem::path &path);
 

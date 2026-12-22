@@ -140,7 +140,7 @@ std::filesystem::path KShimData::makeAbsouteCommand(const std::filesystem::path 
         return path;
     } else {
         auto tmp = KShimLib::binaryName().parent_path() / path;
-        if (tmp != KShimLib::binaryName() && KShimLib::exists(tmp)) {
+        if (KShimLib::exists(tmp) && !KShimLib::isCurrentBinary(tmp)) {
             return tmp;
         }
     }

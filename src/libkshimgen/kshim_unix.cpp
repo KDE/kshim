@@ -184,12 +184,11 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
     std::string dir;
     while (std::getline(path_env, dir, ':')) {
         const auto file = std::filesystem::path(dir) / path;
-        if (file != KShimLib::binaryName()) {
-            struct stat sb;
-            if (stat(file.string().data(), &sb) == 0 && sb.st_mode & S_IXUSR) {
-                kLog << "Found: " << file << " for " << path;
-                return file;
-            }
+        struct stat sb;
+        if (stat(file.string().data(), &sb) == 0 && sb.st_mode & S_IXUSR
+            && !KShimLib::isCurrentBinary(file)) {
+            kLog << "Found: " << file << " for " << path;
+            return file;
         }
     }
     kLog2(KLog::Type::Fatal) << "Failed to locate" << path;

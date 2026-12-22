@@ -94,7 +94,7 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
     std::wstring dir;
     while (std::getline(path_env, dir, L';')) {
         auto tmp = find(dir, path);
-        if (!tmp.empty() && tmp != KShimLib::binaryName()) {
+        if (!tmp.empty() && !KShimLib::isCurrentBinary(tmp)) {
             kLog << "Found: " << tmp << " for " << path;
             return tmp;
         }
