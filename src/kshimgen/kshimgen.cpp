@@ -108,6 +108,16 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
 {
 #ifndef _WIN32
     KShimGenPrivate::patchBinary(dataOut, shimData.toJson());
+#else
+    // we can't use shimData.appAbs() as it depends on the location of the current binary, which
+    // atm is kshimgen
+    auto src = shimData.app();
+    if (!src.is_absolute()) {
+        src = name.parent_path() / shimData.app();
+    }
+    if (!KShimLib::exists(src)) {
+        src = KShimLib::findInPath(shimData.app());
+    }
 #endif
     const auto &_name = name;
     {
@@ -138,15 +148,6 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
 #endif
 #else
     KShimGenPrivate::setPayload(name, shimData.toJson());
-    // we can't use shimData.appAbs() as it depends on the location of the current binary, which
-    // atm is kshimgen
-    auto src = shimData.app();
-    if (!src.is_absolute()) {
-        src = name.parent_path() / shimData.app();
-    }
-    if (!KShimLib::exists(src)) {
-        src = KShimLib::findInPath(shimData.app());
-    }
     KShimGenPrivate::updateIcon(src, name);
 #endif
     return true;

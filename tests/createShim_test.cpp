@@ -244,5 +244,19 @@ int main()
     }
 #endif
 
+#ifdef _WIN32
+    {
+        kLog << "Test: no shim is left behind when the target is missing";
+        const auto shim = std::filesystem::current_path() / L"test_missing.exe";
+        std::filesystem::remove(shim);
+        const bool created =
+                KShimLib::run(KShimData(kshimgen),
+                              { L"--create"s, shim.native(), L"kshim_missing_target.exe"s })
+                == 0;
+        TEST_EQ(created, false);
+        TEST_EQ(KShimLib::exists(shim), false);
+    }
+#endif
+
     kLog << "End";
 }
