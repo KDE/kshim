@@ -191,5 +191,24 @@ int main()
     }
 #endif
 
+#ifndef _WIN32
+    {
+        kLog << "Test: directories in PATH are not executables";
+        const auto dir = std::filesystem::current_path() / "test_directory";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir / "first/dump_args");
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, (dir / "shim").native(), "dump_args"s }),
+                0);
+        const auto path = KShimLib::getenv("PATH");
+        KShimData data(dir / "shim");
+        data.addEnvVar(
+                { "PATH", (dir / "first").native() + ":" + KShimTest::binaryDir().native() });
+        const int result = KShimLib::run(data, {});
+        setenv("PATH", path.data(), true);
+        TEST_EQ(result, 0);
+    }
+#endif
+
     kLog << "End";
 }

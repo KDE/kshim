@@ -185,7 +185,7 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
     while (std::getline(path_env, dir, ':')) {
         const auto file = std::filesystem::path(dir) / path;
         struct stat sb;
-        if (stat(file.string().data(), &sb) == 0 && sb.st_mode & S_IXUSR
+        if (stat(file.string().data(), &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_mode & S_IXUSR
             && !KShimLib::isCurrentBinary(file)) {
             kLog << "Found: " << file << " for " << path;
             return file;
