@@ -61,13 +61,13 @@ std::string normaliseArchitecture(const KShimLib::string_view &arch)
     if (out == "amd64" || out == "x64") {
         return "x86_64";
     }
-    if (out == "x86" || out == "i386" || out == "i686") {
+    if (out == "x86" || out == "i386" || out == "i486" || out == "i586" || out == "i686") {
         return "x86_32";
     }
     if (out == "aarch64") {
         return "arm64";
     }
-    if (out == "arm") {
+    if (out == "arm" || out.rfind("armv7", 0) == 0) {
         return "arm32";
     }
     return out;
@@ -256,6 +256,10 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
 #ifndef __APPLE__
         } else if (arg == KSTRING("--arch")) {
             architecture = nextArg(it, KSTRING("--arch arch"));
+            if (architecture.empty()) {
+                help(KSTRING("--arch arch"));
+                return 1;
+            }
 #endif
 #ifdef _WIN32
         } else if (arg == KSTRING("--gui")) {

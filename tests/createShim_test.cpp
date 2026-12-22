@@ -216,6 +216,9 @@ int main()
                                   .replace_extension(KShimLib::exeSuffix);
         const std::vector<std::vector<KShimLib::string_view>> invalidArgs = {
             { KSTRING("--unknown") },
+#ifndef __APPLE__
+            { KSTRING("--arch"), KSTRING("") },
+#endif
             { KSTRING("--env"), KSTRING("KEY") },
             { KSTRING("--env"), KSTRING("=value") },
             { KSTRING("--enable-env-override"), KSTRING("--env"), KSTRING("KEY=value") },
