@@ -237,7 +237,13 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
             app = nextArg(it, msg);
             target = nextArg(it, msg);
         } else if (arg == KSTRING("--env")) {
-            env.push_back(nextArg(it, KSTRING("--env key=val")));
+            const auto var = nextArg(it, KSTRING("--env key=val"));
+            const auto pos = var.find('=');
+            if (pos == KShimLib::string_view::npos || pos == 0) {
+                help(KSTRING("--env key=val"));
+                return 1;
+            }
+            env.push_back(var);
         } else if (arg == KSTRING("--enable-env-override")) {
             enableEnvOverride = true;
         } else if (arg == KSTRING("--keep-argv0")) {

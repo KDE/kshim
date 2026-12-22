@@ -216,6 +216,8 @@ int main()
                                   .replace_extension(KShimLib::exeSuffix);
         const std::vector<std::vector<KShimLib::string_view>> invalidArgs = {
             { KSTRING("--unknown") },
+            { KSTRING("--env"), KSTRING("KEY") },
+            { KSTRING("--env"), KSTRING("=value") },
             { KSTRING("--enable-env-override"), KSTRING("--env"), KSTRING("KEY=value") },
             { KSTRING("--enable-env-override"), KSTRING("--"), KSTRING("arg") },
         };
