@@ -350,6 +350,36 @@ int main()
         }
     }
 
+#ifndef _WIN32
+    {
+        kLog << "Test: payload";
+        const auto shim = std::filesystem::current_path() / "test_payload";
+        const std::string arg(KShimLib::DataStorageSize / 2, 'x');
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, shim.native(), dump_args.native(), "--"s, arg }),
+                0);
+        TEST_EQ(KShimLib::run(shim, {}), 0);
+        TEST_EQ((readArgs()[1] == arg), true);
+
+        TEST_EQ(KShimLib::run(KShimData(KSHIM_STRIP), { shim.native() }), 0);
+#ifdef __APPLE__
+        TEST_EQ(KShimLib::run(KShimData("/usr/bin/codesign"), { "-f"s, "-s"s, "-"s, shim.native() }),
+                0);
+#endif
+        TEST_EQ(KShimLib::run(shim, {}), 0);
+        TEST_EQ((readArgs()[1] == arg), true);
+
+        const auto tooBig = std::filesystem::current_path() / "test_payload_too_big";
+        const std::string tooBigArg(KShimLib::DataStorageSize, 'x');
+        const bool created =
+                KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, tooBig.native(), dump_args.native(), "--"s, tooBigArg })
+                == 0;
+        TEST_EQ(created, false);
+        TEST_EQ(KShimLib::exists(tooBig), false);
+    }
+#endif
+
 #ifdef __linux__
     {
         kLog << "Test: write errors";

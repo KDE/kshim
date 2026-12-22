@@ -33,11 +33,9 @@
 #include <vector>
 
 #ifndef WIN32
-// don't make const to prevent optimisation
+// the content of the section KShimPayLoadSection, filled by kshimgen
 struct KShimPayLoad
 {
-    // an initialised data array starts with an uint64_t with the size of the payload
-    // followed by the formated payload
     uint64_t size;
     uint8_t cmd[KShimLib::DataStorageSize];
 };

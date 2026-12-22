@@ -22,3 +22,6 @@ if (NOT APPLE)
         KSHIM_NATIVE_ARCHITECTURE="${KSHIM_NATIVE_ARCHITECTURE}"
         KSHIM_EMBEDDED_ARCHITECTURES="${EMBEDDED_ARCHITECTURES}")
 endif()
+if (UNIX)
+    target_compile_definitions(createShim_test PRIVATE KSHIM_STRIP="${CMAKE_STRIP}")
+endif()

@@ -30,7 +30,8 @@
 #include <vector>
 
 namespace {
-static volatile KShimPayLoad StartupCommand { 0, KShimDataDef };
+// volatile as the content is only known after kshimgen modified the binary
+[[gnu::section(KShimPayLoadAttribute), gnu::used]] static volatile KShimPayLoad StartupCommand {};
 }
 
 int main(int argc, char *argv[])

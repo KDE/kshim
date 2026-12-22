@@ -36,5 +36,6 @@ The project consists out of two main components:
 
 ### `kshimgen`
 `kshimgen` has an embedded copy of `kshim`.
- When invoked with `--create`, the embedded version of `kshim`is written to the target location and the contained JSON string is binary patched with the options.
+ When invoked with `--create`, the embedded version of `kshim`is written to the target location and the options are stored in it.
+ On Windows they are stored as a resource, on other platforms in a dedicated section that is reserved at build time, up to 16 KiB.
 

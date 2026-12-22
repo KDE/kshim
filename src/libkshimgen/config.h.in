@@ -28,8 +28,16 @@
 
 #include "kshimstring.h"
 
-// needs to be a define as it needs to end up in a native char array in the shim
-#define KShimDataDef "KShimData"
+#include <cstdint>
+
+#ifdef __APPLE__
+#define KShimPayLoadSegment "__KSHIM"
+#define KShimPayLoadSection "__payload"
+#define KShimPayLoadAttribute KShimPayLoadSegment "," KShimPayLoadSection
+#else
+#define KShimPayLoadSection ".kshim"
+#define KShimPayLoadAttribute KShimPayLoadSection
+#endif
 
 namespace KShimLib {
 
@@ -45,6 +53,6 @@ constexpr auto PayLoadKey = KShimLib::string_view(L"PAYLOAD");
 constexpr auto PayloadCategory = KShimLib::string_view(L"KSHIM");
 #endif
 
-constexpr int DataStorageSize = 1024 * 2;
+constexpr size_t DataStorageSize = 1024 * 16 - sizeof(uint64_t);
 }
 #endif // CONFIG_H
