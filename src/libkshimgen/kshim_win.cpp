@@ -33,14 +33,12 @@
 using namespace std;
 
 namespace {
-auto formatCommand(const KShimData &data, const std::vector<KShimLib::string_view> &arguments)
+auto formatCommand(const KShimData &data, const std::filesystem::path &app,
+                   const std::vector<KShimLib::string_view> &arguments)
 {
-    auto app = data.appAbsWithOverride();
-    if (data.isKeepArgv0Enabled()) {
-        app = KShimLib::binaryName();
-    }
+    const auto argv0 = data.isKeepArgv0Enabled() ? KShimLib::binaryName() : app;
     KShimLib::stringstream cmd;
-    cmd << KShimLib::quote(app.native()) << data.formatArgs(arguments);
+    cmd << KShimLib::quote(argv0.native()) << data.formatArgs(arguments);
     return cmd.str();
 }
 }
@@ -114,7 +112,7 @@ int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view
     info.cb = sizeof(info);
     PROCESS_INFORMATION pInfo = {};
     const auto app = data.appAbsWithOverride();
-    const auto arguments = formatCommand(data, args);
+    const auto arguments = formatCommand(data, app, args);
     kLog << app << " " << arguments;
     kLog << "CommandLength: " << arguments.size();
 
