@@ -256,17 +256,20 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
             return 0;
         } else {
             KShimLib::stringstream str;
-            str << "Unknwon arg " << arg;
+            str << "Unknown arg " << arg;
             help(str.str());
+            return 1;
         }
     }
     if (enableEnvOverride) {
         if (!env.empty()) {
             help(KSTRING("--enable-env-override and --env are mutual exclusive"s));
+            return 1;
         }
         if (!arguments.empty()) {
             help(KSTRING(
                     "When using --enable-env-override it is not supported to provide extra args after --"s));
+            return 1;
         }
     }
     if (!target.empty()) {

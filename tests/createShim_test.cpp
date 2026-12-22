@@ -210,5 +210,24 @@ int main()
     }
 #endif
 
+    {
+        kLog << "Test: invalid arguments";
+        const auto shim = (std::filesystem::current_path() / KSTRING("test_invalid"s))
+                                  .replace_extension(KShimLib::exeSuffix);
+        const std::vector<std::vector<KShimLib::string_view>> invalidArgs = {
+            { KSTRING("--unknown") },
+            { KSTRING("--enable-env-override"), KSTRING("--env"), KSTRING("KEY=value") },
+            { KSTRING("--enable-env-override"), KSTRING("--"), KSTRING("arg") },
+        };
+        for (const auto &invalid : invalidArgs) {
+            std::vector<KShimLib::string_view> args = { KSTRING("--create"),
+                                                        KSTRING("test_invalid"),
+                                                        dump_args.native() };
+            args.insert(args.end(), invalid.cbegin(), invalid.cend());
+            TEST_EQ(KShimLib::run(KShimData(kshimgen), args), 1);
+            TEST_EQ(KShimLib::exists(shim), false);
+        }
+    }
+
     kLog << "End";
 }
