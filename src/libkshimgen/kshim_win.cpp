@@ -41,6 +41,27 @@ auto formatCommand(const KShimData &data, const std::filesystem::path &app,
     cmd << KShimLib::quote(argv0.native()) << data.formatArgs(arguments);
     return cmd.str();
 }
+
+BOOL WINAPI ignoreConsoleEvents(DWORD)
+{
+    return true;
+}
+
+HANDLE createKillOnCloseJob()
+{
+    const auto job = CreateJobObjectW(nullptr, nullptr);
+    if (job) {
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION info = {};
+        // only bind the target itself, processes started by it may outlive the shim
+        info.BasicLimitInformation.LimitFlags =
+                JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
+        if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &info, sizeof(info))) {
+            CloseHandle(job);
+            return nullptr;
+        }
+    }
+    return job;
+}
 }
 
 std::filesystem::path KShimLib::binaryName()
@@ -116,19 +137,32 @@ int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view
     kLog << app << " " << arguments;
     kLog << "CommandLength: " << arguments.size();
 
+    // let the target decide how to handle ctrl+c
+    SetConsoleCtrlHandler(ignoreConsoleEvents, true);
+    const auto job = createKillOnCloseJob();
     if (!CreateProcessW(app.wstring().c_str(), const_cast<wchar_t *>(arguments.c_str()), nullptr,
-                        nullptr, true, INHERIT_PARENT_AFFINITY | CREATE_UNICODE_ENVIRONMENT,
+                        nullptr, true, INHERIT_PARENT_AFFINITY | CREATE_UNICODE_ENVIRONMENT | CREATE_SUSPENDED,
                         nullptr, nullptr, &info, &pInfo)) {
         const auto error = GetLastError();
+        if (job) {
+            CloseHandle(job);
+        }
         kLog2(KLog::Type::Error) << "Failed to start target" << _com_error(error).ErrorMessage();
         return static_cast<int>(error);
     }
+    if (!job || !AssignProcessToJobObject(job, pInfo.hProcess)) {
+        kLog << "Failed to assign the target to a job: " << GetLastError();
+    }
+    ResumeThread(pInfo.hThread);
     WaitForSingleObject(pInfo.hProcess, INFINITE);
     DWORD exitCode;
     GetExitCodeProcess(pInfo.hProcess, &exitCode);
 
     CloseHandle(pInfo.hProcess);
     CloseHandle(pInfo.hThread);
+    if (job) {
+        CloseHandle(job);
+    }
     return static_cast<int>(exitCode);
 }
 
