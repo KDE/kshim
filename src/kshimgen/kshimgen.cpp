@@ -120,6 +120,10 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
 
         kLog << "Wrote: " << name << " " << out.tellp() << " bytes";
         out.close();
+        if (!out) {
+            kLog2(KLog::Type::Error) << "Failed to write: " << name;
+            return false;
+        }
     }
 
 #ifndef _WIN32

@@ -229,5 +229,15 @@ int main()
         }
     }
 
+#ifdef __linux__
+    {
+        kLog << "Test: write errors";
+        const bool created = KShimLib::run(KShimData(kshimgen),
+                                           { "--create"s, "/dev/full"s, dump_args.native() })
+                == 0;
+        TEST_EQ(created, false);
+    }
+#endif
+
     kLog << "End";
 }
