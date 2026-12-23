@@ -36,36 +36,12 @@
 
 using namespace nlohmann;
 
-namespace {
-enum class Format { Json, Ubjson };
-Format KSHIM_DATA_FORMAT()
-{
-    static Format format = [] {
-        const auto var = KShimLib::getenv(KSTRING("KSHIM_FORMAT"), KSTRING("ubjson"));
-        kLog << "DataFormat: " << var;
-        if (var == KSTRING("ubjson")) {
-            return Format::Ubjson;
-        }
-        return Format::Json;
-    }();
-    return format;
-}
-}
-
 KShimData::KShimData(const std::filesystem::path &app) : m_app(app) { }
 
 KShimData::KShimData(const std::vector<uint8_t> &payLoad)
 {
     kLog << "PayLoad Size: " << payLoad.size();
-    json data;
-    switch (KSHIM_DATA_FORMAT()) {
-    case Format::Json:
-        data = json::parse(payLoad.cbegin(), payLoad.cend());
-        break;
-    case Format::Ubjson:
-        data = json::from_ubjson(payLoad.cbegin(), payLoad.cend());
-        break;
-    }
+    json data = json::from_msgpack(payLoad.cbegin(), payLoad.cend());
     if (KLog::loggingEnabled()) {
         kLog << "Json Data: " << data.dump(4, ' ', false, json::error_handler_t::replace);
     }
@@ -121,16 +97,7 @@ std::vector<uint8_t> KShimData::toJson() const
                                  { "env", env() },
                                  { "envOverrideEnabled", isEnvOverrideEnabled() },
                                  { "keepArgv0Enabled", isKeepArgv0Enabled() } };
-    std::vector<uint8_t> out;
-    switch (KSHIM_DATA_FORMAT()) {
-    case Format::Json: {
-        const auto dump = jsonData.dump();
-        out = std::vector<uint8_t>(dump.cbegin(), dump.cend());
-        break;
-    }
-    case Format::Ubjson:
-        out = json::to_ubjson(jsonData);
-    }
+    auto out = json::to_msgpack(jsonData);
 
     kLog << "toJson:" << out.size();
     return out;
