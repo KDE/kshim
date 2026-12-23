@@ -178,14 +178,15 @@ std::filesystem::path KShimData::appAbsWithOverride() const
     if (m_envOverrideEnabled) {
         KShimLib::stringstream stream;
         stream << "KSHIM_" << KShimLib::string(KShimLib::binaryName().filename());
-        const auto overrideApp =
-                std::filesystem::path(KShimLib::getenv(stream.str(), KShimLib::string(appAbs())));
+        const auto overrideApp = std::filesystem::path(KShimLib::getenv(stream.str()));
         if (overrideApp.is_absolute()) {
             return overrideApp;
         }
-        kLog2(KLog::Type::Error) << stream.str()
-                                 << " must be absolute, current value: " << overrideApp
-                                 << " falling back to internal value " << appAbs();
+        if (!overrideApp.empty()) {
+            kLog2(KLog::Type::Error) << stream.str()
+                                     << " must be absolute, current value: " << overrideApp
+                                     << " falling back to internal value " << app();
+        }
     }
     return appAbs();
 }

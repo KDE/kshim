@@ -174,6 +174,24 @@ int main()
 
 #ifndef _WIN32
     {
+        kLog << "Test: --enable-env-override works when the default target is missing";
+        const auto shim = std::filesystem::current_path() / "test_override";
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, shim.native(), "kshim_missing_target"s,
+                                "--enable-env-override"s }),
+                0);
+        const bool startedWithoutOverride = KShimLib::run(shim, {}) == 0;
+        TEST_EQ(startedWithoutOverride, false);
+        setenv("KSHIM_test_override", dump_args.c_str(), true);
+        const int result = KShimLib::run(shim, { "-h"s });
+        unsetenv("KSHIM_test_override");
+        TEST_EQ(result, 0);
+        TEST_EQ(readArgs()[1], "-h");
+    }
+#endif
+
+#ifndef _WIN32
+    {
         kLog << "Test: a shim must not find itself through a symlink";
         const auto dir = std::filesystem::current_path() / "test_self";
         std::filesystem::remove_all(dir);
