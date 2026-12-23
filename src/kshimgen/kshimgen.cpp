@@ -71,7 +71,7 @@ std::string normaliseArchitecture(const KShimLib::string_view &arch)
     if (out == "aarch64") {
         return "arm64";
     }
-    if (out == "arm" || out.rfind("armv7", 0) == 0) {
+    if (out == "arm" || out.starts_with("armv7")) {
         return "arm32";
     }
     return out;
