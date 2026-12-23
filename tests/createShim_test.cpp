@@ -30,6 +30,10 @@
 
 #include <map>
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
 namespace {
 
 // dump_args create a json file that we parse
@@ -357,6 +361,44 @@ int main()
 #endif
 
 #ifdef _WIN32
+    {
+        kLog << "Test: names with dots and targets without .exe";
+        const auto dir = std::filesystem::current_path() / L"test_extension";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir / L"path/directory3.11");
+        std::filesystem::create_directories(dir / L"path2");
+        std::filesystem::copy_file(dump_args, dir / L"path/kshim_tool3.11.exe");
+        std::filesystem::copy_file(dump_args, dir / L"path/kshim_tool.exe");
+        std::filesystem::copy_file(dump_args, dir / L"path2/directory3.11.exe");
+        std::filesystem::copy_file(dump_args, dir / L"side.exe");
+        std::filesystem::copy_file(dump_args, dir / L"side3.11.exe");
+
+        const auto path = KShimLib::getenv(L"PATH");
+        SetEnvironmentVariableW(
+                L"PATH",
+                ((dir / L"path").native() + L";" + (dir / L"path2").native() + L";" + path).data());
+        const std::vector<std::vector<std::wstring>> shims = {
+            { L"shim3.10", L"shim3.10.exe", dump_args.native() },
+            { L"shim3.11", L"shim3.11.exe", dump_args.native() },
+            { L"shim", L"shim.exe", L"kshim_tool3.11" },
+            { L"shim_exe.EXE", L"shim_exe.exe", L"kshim_tool3.11.exe" },
+            { L"shim_cmd.cmd", L"shim_cmd.exe", L"kshim_tool" },
+            { L"shim_directory", L"shim_directory.exe", L"directory3.11" },
+            { L"shim_side", L"shim_side.exe", L"side" },
+            { L"shim_side3.11", L"shim_side3.11.exe", L"side3.11" },
+            { L"shim_absolute", L"shim_absolute.exe", (dir / L"path/kshim_tool3.11").native() },
+        };
+        for (const auto &shim : shims) {
+            const int created = KShimLib::run(
+                    KShimData(kshimgen), { L"--create"s, (dir / shim[0]).native(), shim[2] });
+            TEST_EQ(created, 0);
+            TEST_EQ(KShimLib::exists(dir / shim[1]), true);
+            const int result = KShimLib::run(dir / shim[1], { L"-h"s });
+            TEST_EQ(result, 0);
+        }
+        SetEnvironmentVariableW(L"PATH", path.data());
+    }
+
     {
         kLog << "Test: no shim is left behind when the target is missing";
         const auto shim = std::filesystem::current_path() / L"test_missing.exe";

@@ -139,10 +139,11 @@ std::vector<uint8_t> KShimData::toJson() const
 std::filesystem::path KShimData::makeAbsouteCommand(const std::filesystem::path &path) const
 {
     if (path.is_absolute()) {
-        return path;
+        const auto tmp = KShimLib::findExecutable(path);
+        return tmp.empty() ? path : tmp;
     } else {
-        auto tmp = KShimLib::binaryName().parent_path() / path;
-        if (KShimLib::exists(tmp) && !KShimLib::isCurrentBinary(tmp)) {
+        const auto tmp = KShimLib::findExecutable(KShimLib::binaryName().parent_path() / path);
+        if (!tmp.empty() && !KShimLib::isCurrentBinary(tmp)) {
             return tmp;
         }
     }

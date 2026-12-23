@@ -249,3 +249,8 @@ bool KShimLib::exists(const std::filesystem::path &path)
     struct stat sb;
     return stat(path.string().data(), &sb) == 0;
 }
+
+std::filesystem::path KShimLib::findExecutable(const std::filesystem::path &path)
+{
+    return KShimLib::exists(path) ? path : std::filesystem::path();
+}

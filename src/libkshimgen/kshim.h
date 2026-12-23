@@ -52,6 +52,14 @@ KShimLib::string getenv(const KShimLib::string_view &var,
                         const KShimLib::string_view &fallback = {});
 bool exists(const std::filesystem::path &path);
 /***
+ * Returns the existing file path refers to or an empty path.
+ * On Windows the .exe can be omitted.
+ */
+std::filesystem::path findExecutable(const std::filesystem::path &path);
+#ifdef _WIN32
+bool hasExecutableExtension(const std::filesystem::path &path);
+#endif
+/***
  * Whether path refers to the running binary, also when reached through links
  */
 bool isCurrentBinary(const std::filesystem::path &path);

@@ -47,6 +47,16 @@ BOOL WINAPI ignoreConsoleEvents(DWORD)
     return true;
 }
 
+std::vector<std::filesystem::path> executableCandidates(const std::filesystem::path &path)
+{
+    if (KShimLib::hasExecutableExtension(path)) {
+        return { path };
+    }
+    auto withSuffix = path;
+    withSuffix += KShimLib::exeSuffixW;
+    return { withSuffix, path };
+}
+
 HANDLE createKillOnCloseJob()
 {
     const auto job = CreateJobObjectW(nullptr, nullptr);
@@ -87,19 +97,39 @@ bool KShimLib::exists(const std::filesystem::path &path)
     return (dwAttrib != INVALID_FILE_ATTRIBUTES && !(dwAttrib & FILE_ATTRIBUTE_DIRECTORY));
 }
 
+bool KShimLib::hasExecutableExtension(const std::filesystem::path &path)
+{
+    const auto extension = path.extension().wstring();
+    for (const auto *executable : { L".exe", L".com", L".bat", L".cmd" }) {
+        if (_wcsicmp(extension.data(), executable) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+std::filesystem::path KShimLib::findExecutable(const std::filesystem::path &path)
+{
+    for (const auto &candidate : executableCandidates(path)) {
+        if (KShimLib::exists(candidate)) {
+            return candidate;
+        }
+    }
+    return {};
+}
+
 std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
 {
     auto find = [](const std::wstring &dir, const std::filesystem::path &name) {
-        const std::wstring ext = name.extension().empty() ? L".exe" : std::wstring(name.extension());
         std::wstring buf;
         size_t size;
         wchar_t *filePart;
-        size = SearchPathW(dir.data(), name.wstring().data(), ext.data(), 0, nullptr, &filePart);
+        size = SearchPathW(dir.data(), name.wstring().data(), nullptr, 0, nullptr, &filePart);
         if (size == 0) {
             return std::filesystem::path();
         }
         buf.resize(size);
-        size = SearchPathW(dir.data(), name.wstring().data(), ext.data(),
+        size = SearchPathW(dir.data(), name.wstring().data(), nullptr,
                            static_cast<DWORD>(buf.size()), buf.data(), &filePart);
         if (size > buf.size()) {
             kLog2(KLog::Type::Fatal) << "SearchPathW failed to find " << name
@@ -109,13 +139,19 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
         buf.resize(size);
         return std::filesystem::path(buf);
     };
+    auto candidates = executableCandidates(path);
+    if (!path.has_extension()) {
+        candidates.resize(1);
+    }
     auto path_env = std::wstringstream(KShimLib::getenv(L"PATH"));
     std::wstring dir;
     while (std::getline(path_env, dir, L';')) {
-        auto tmp = find(dir, path);
-        if (!tmp.empty() && !KShimLib::isCurrentBinary(tmp)) {
-            kLog << "Found: " << tmp << " for " << path;
-            return tmp;
+        for (const auto &candidate : candidates) {
+            const auto tmp = find(dir, candidate);
+            if (!tmp.empty() && KShimLib::exists(tmp) && !KShimLib::isCurrentBinary(tmp)) {
+                kLog << "Found: " << tmp << " for " << path;
+                return tmp;
+            }
         }
     }
     kLog2(KLog::Type::Fatal) << "Failed to locate" << path;

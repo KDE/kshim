@@ -43,7 +43,11 @@ std::filesystem::path normaliseApplicationName(const std::filesystem::path &app)
 {
 #ifdef _WIN32
     std::filesystem::path out = app;
-    out.replace_extension(KShimLib::exeSuffixW);
+    if (KShimLib::hasExecutableExtension(app)) {
+        out.replace_extension(KShimLib::exeSuffixW);
+    } else {
+        out += KShimLib::exeSuffixW;
+    }
     return out;
 #else
     return app;
@@ -141,7 +145,8 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
     if (!src.is_absolute()) {
         src = name.parent_path() / shimData.app();
     }
-    if (!KShimLib::exists(src)) {
+    src = KShimLib::findExecutable(src);
+    if (src.empty()) {
         src = KShimLib::findInPath(shimData.app());
     }
 #endif
