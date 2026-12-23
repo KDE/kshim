@@ -103,6 +103,32 @@ std::vector<char> readBinary([[maybe_unused]] bool createGuiApplication,
     return std::vector<char>(binary.begin(), binary.end());
 }
 
+bool prepareOutput(const std::filesystem::path &name, const std::filesystem::path &target)
+{
+    std::error_code error;
+    bool overwritesTarget = false;
+    if (std::filesystem::is_symlink(std::filesystem::symlink_status(name, error))) {
+        overwritesTarget = target.is_absolute() && target.filename() == name.filename()
+                && std::filesystem::equivalent(target.parent_path(),
+                                               std::filesystem::absolute(name).parent_path(), error);
+        if (!overwritesTarget
+            && !std::filesystem::is_other(std::filesystem::status(name, error))
+            && !std::filesystem::remove(name, error)) {
+            kLog2(KLog::Type::Error) << "Failed to replace the symlink: " << name;
+            return false;
+        }
+    } else {
+        const auto resolved = (name.parent_path() / target).lexically_normal();
+        overwritesTarget = std::filesystem::equivalent(name, resolved, error)
+                && (target.is_absolute() || resolved != name.lexically_normal());
+    }
+    if (overwritesTarget) {
+        kLog2(KLog::Type::Error) << "The shim would overwrite its target: " << target;
+        return false;
+    }
+    return true;
+}
+
 bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
                  std::vector<char> &&dataOut)
 {
@@ -119,6 +145,9 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
         src = KShimLib::findInPath(shimData.app());
     }
 #endif
+    if (!prepareOutput(name, shimData.app())) {
+        return false;
+    }
     const auto &_name = name;
     {
         std::ofstream out(_name, std::ios::out | std::ios::binary);

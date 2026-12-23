@@ -210,6 +210,43 @@ int main()
     }
 #endif
 
+#ifndef _WIN32
+    {
+        kLog << "Test: creating a shim must not overwrite its target";
+        const auto dir = std::filesystem::current_path() / "test_overwrite";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir);
+        const auto real = dir / "real";
+        const auto link = dir / "link";
+        std::filesystem::copy_file(dump_args, real);
+        const auto size = std::filesystem::file_size(real);
+
+        std::filesystem::create_symlink("real", link);
+        TEST_EQ(KShimLib::run(KShimData(kshimgen), { "--create"s, link.native(), real.native() }),
+                0);
+        TEST_EQ(std::filesystem::is_symlink(link), false);
+        TEST_EQ(std::filesystem::file_size(real), size);
+        TEST_EQ(KShimLib::run(link, {}), 0);
+
+        std::filesystem::remove(link);
+        std::filesystem::create_hard_link(real, link);
+        for (const auto &output : { real, link }) {
+            const bool created = KShimLib::run(KShimData(kshimgen),
+                                               { "--create"s, output.native(), real.native() })
+                    == 0;
+            TEST_EQ(created, false);
+            TEST_EQ(std::filesystem::file_size(real), size);
+        }
+
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, (dir / "dump_args").native(), "dump_args"s }),
+                0);
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, (dir / "dump_args").native(), "dump_args"s }),
+                0);
+    }
+#endif
+
     {
         kLog << "Test: invalid arguments";
         const auto shim = (std::filesystem::current_path() / KSTRING("test_invalid"s))
