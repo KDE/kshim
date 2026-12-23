@@ -25,6 +25,7 @@
 
 #include "kshim.h"
 #include "kshimdata.h"
+#include "kshim_p.h"
 
 #include <unistd.h>
 #include <sys/stat.h>
@@ -33,18 +34,6 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstring>
-
-#ifdef __APPLE__
-#include <libproc.h>
-#endif
-
-#ifdef __FreeBSD__
-#include <kvm.h>
-#include <sys/param.h>
-#include <sys/sysctl.h>
-#include <sys/user.h>
-#include <libprocstat.h>
-#endif
 
 extern char **environ;
 
@@ -132,34 +121,8 @@ Command prepareCommand(const KShimData &data, const std::vector<KShimLib::string
 std::filesystem::path KShimLib::binaryName()
 {
     static std::filesystem::path _path = [] {
-        size_t size;
-#ifdef __APPLE__
-        string out(PROC_PIDPATHINFO_MAXSIZE, 0);
-        size = proc_pidpath(getpid(), const_cast<char *>(out.data()), out.size());
-#elif defined(__FreeBSD__)
-        string out(PATH_MAX, 0);
-        int error, name[4];
-        size_t len = PATH_MAX;
-
-        name[0] = CTL_KERN;
-        name[1] = KERN_PROC;
-        name[2] = KERN_PROC_PATHNAME;
-        name[3] = getpid();
-
-        error = sysctl(name, nitems(name), const_cast<char *>(out.data()), &len, NULL, 0);
-        len--; // cut off zero-terminator
-        out.resize(len);
-        size = len;
-#else
-        string out;
-        do {
-            out.resize(out.size() + 1024);
-            size = readlink("/proc/self/exe", const_cast<char *>(out.data()), out.size());
-        } while (out.size() == size);
-#endif
-        if (size > 0) {
-            out.resize(size);
-        } else {
+        const auto out = KShimLibPrivate::binaryName();
+        if (out.empty()) {
             kLog2(KLog::Type::Error) << "Failed to locate shimgen";
             exit(1);
         }
