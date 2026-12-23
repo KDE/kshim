@@ -137,7 +137,7 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
                  std::vector<char> &&dataOut)
 {
 #ifndef _WIN32
-    KShimGenPrivate::patchBinary(dataOut, shimData.toJson());
+    KShimGenPrivate::patchBinary(dataOut, shimData.toPayload());
 #else
     // we can't use shimData.appAbs() as it depends on the location of the current binary, which
     // atm is kshimgen
@@ -181,7 +181,7 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
     }
 #endif
 #else
-    KShimGenPrivate::setPayload(name, shimData.toJson());
+    KShimGenPrivate::setPayload(name, shimData.toPayload());
     KShimGenPrivate::updateIcon(src, name);
 #endif
     return true;

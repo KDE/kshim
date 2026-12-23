@@ -90,7 +90,7 @@ KShimLib::string KShimData::formatArgs(const std::vector<KShimLib::string_view> 
     return cmd.str();
 }
 
-std::vector<uint8_t> KShimData::toJson() const
+std::vector<uint8_t> KShimData::toPayload() const
 {
     const auto jsonData = json { { "app", app().native() },
                                  { "args", args() },
@@ -99,7 +99,7 @@ std::vector<uint8_t> KShimData::toJson() const
                                  { "keepArgv0Enabled", isKeepArgv0Enabled() } };
     auto out = json::to_msgpack(jsonData);
 
-    kLog << "toJson:" << out.size();
+    kLog << "toPayload:" << out.size();
     return out;
 }
 

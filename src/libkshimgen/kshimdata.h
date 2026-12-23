@@ -83,7 +83,7 @@ public:
     bool isKeepArgv0Enabled() const;
     void setKeepArgv0Enabled(bool keepArg0Enabled);
 
-    std::vector<uint8_t> toJson() const;
+    std::vector<uint8_t> toPayload() const;
 
 private:
     std::filesystem::path makeAbsouteCommand(const std::filesystem::path &_path) const;
