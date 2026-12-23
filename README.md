@@ -4,7 +4,7 @@
 > kshimgen
 KShimgen 0.6.0:
 --create shim target                    Create a shim
---env key=val                           additional environment varriables for the shim
+--env key=val                           additional environment variables for the shim
 --enable-env-override                   whether to allow overriding the target with the env var KSHIM_shim
 --arch arch                             the architecture of the shim (Linux and Windows)
 --gui                                   create a gui application (only supported on Windows)

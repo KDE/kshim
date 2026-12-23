@@ -241,7 +241,7 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
         kLog2(KLog::Type::Error)
                 << msg << "\n"
                 << "--create shim target\t\t\tCreate a shim\n"
-                << "--env key=val\t\t\t\tadditional environment varriables for the shim\n"
+                << "--env key=val\t\t\t\tadditional environment variables for the shim\n"
                 << "--enable-env-override\t\t\twhether to allow overriding the target with "
                    "the env var KSHIM_shim\n"
                 << "--keep-argv0\t\t\t\twhether to keep the original arg0 (emulates symlinks)\n"
