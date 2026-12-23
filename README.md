@@ -6,7 +6,8 @@ KShimgen 0.6.0:
 --create shim target                    Create a shim
 --env key=val                           additional environment variables for the shim
 --enable-env-override                   whether to allow overriding the target with the env var KSHIM_shim
---arch arch                             the architecture of the shim (Linux and Windows)
+--keep-argv0                            whether to keep the original arg0 (emulates symlinks)
+--arch arch                             the architecture of the shim, available: x86_64 (only supported on Linux and Windows)
 --gui                                   create a gui application (only supported on Windows)
 -- arg1 arg2 arg3...                    arguments that get passed to the target
 ```
@@ -32,10 +33,10 @@ With `auto` all architectures the installed compilers can build are added, other
 The project consists out of two main components:
 
 ### `kshim`
- A simple binary containing a JSON string describing the target application to run and some options that are passed to the target.
+ A simple binary containing a MessagePack encoded description of the target application to run, the arguments and environment variables that are passed to it, and some options.
 
 ### `kshimgen`
 `kshimgen` has an embedded copy of `kshim`.
- When invoked with `--create`, the embedded version of `kshim`is written to the target location and the options are stored in it.
+ When invoked with `--create`, the embedded version of `kshim` is written to the target location and the options are stored in it.
  On Windows they are stored as a resource, on other platforms in a dedicated section that is reserved at build time, up to 16 KiB.
 
