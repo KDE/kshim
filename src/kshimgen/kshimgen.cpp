@@ -267,42 +267,42 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
 
     auto it = args.cbegin() + 1;
     while (it != args.cend()) {
-        const auto arg = nextArg(it, KSTRING(""));
-        if (arg == KSTRING("--create")) {
-            const auto msg = KSTRING("--create shim target");
+        const auto arg = nextArg(it, ""_ks);
+        if (arg == "--create"_ks) {
+            const auto msg = "--create shim target"_ks;
             app = nextArg(it, msg);
             target = nextArg(it, msg);
-        } else if (arg == KSTRING("--env")) {
-            const auto var = nextArg(it, KSTRING("--env key=val"));
+        } else if (arg == "--env"_ks) {
+            const auto var = nextArg(it, "--env key=val"_ks);
             const auto pos = var.find('=');
             if (pos == KShimLib::string_view::npos || pos == 0) {
-                help(KSTRING("--env key=val"));
+                help("--env key=val"_ks);
                 return 1;
             }
             env.push_back(var);
-        } else if (arg == KSTRING("--enable-env-override")) {
+        } else if (arg == "--enable-env-override"_ks) {
             enableEnvOverride = true;
-        } else if (arg == KSTRING("--keep-argv0")) {
+        } else if (arg == "--keep-argv0"_ks) {
             keepArgv0 = true;
-        } else if (arg == KSTRING("--")) {
+        } else if (arg == "--"_ks) {
             while (it != args.cend()) {
-                arguments.push_back(nextArg(it, KSTRING("")));
+                arguments.push_back(nextArg(it, ""_ks));
             }
             break;
 #ifndef __APPLE__
-        } else if (arg == KSTRING("--arch")) {
-            architecture = nextArg(it, KSTRING("--arch arch"));
+        } else if (arg == "--arch"_ks) {
+            architecture = nextArg(it, "--arch arch"_ks);
             if (architecture.empty()) {
-                help(KSTRING("--arch arch"));
+                help("--arch arch"_ks);
                 return 1;
             }
 #endif
 #ifdef _WIN32
-        } else if (arg == KSTRING("--gui")) {
+        } else if (arg == "--gui"_ks) {
             gui = true;
 #endif
-        } else if (arg == KSTRING("-h")) {
-            help(KSTRING(""));
+        } else if (arg == "-h"_ks) {
+            help(""_ks);
             return 0;
         } else {
             KShimLib::stringstream str;
@@ -313,12 +313,11 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
     }
     if (enableEnvOverride) {
         if (!env.empty()) {
-            help(KSTRING("--enable-env-override and --env are mutual exclusive"s));
+            help("--enable-env-override and --env are mutual exclusive"_ks);
             return 1;
         }
         if (!arguments.empty()) {
-            help(KSTRING(
-                    "When using --enable-env-override it is not supported to provide extra args after --"s));
+            help("When using --enable-env-override it is not supported to provide extra args after --"_ks);
             return 1;
         }
     }
@@ -328,6 +327,6 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
                 ? 0
                 : -1;
     }
-    help(KSTRING(""));
+    help(""_ks);
     return -1;
 }

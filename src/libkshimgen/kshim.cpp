@@ -36,8 +36,8 @@
 #include <windows.h>
 #endif
 
-bool KLog::s_loggingEnabled = !KShimLib::getenv(KSTRING("KSHIM_LOG")).empty();
-bool KLog::s_stdLoggingEnabled = !KShimLib::getenv(KSTRING("KSHIM_LOG_STD")).empty();
+bool KLog::s_loggingEnabled = !KShimLib::getenv("KSHIM_LOG"_ks).empty();
+bool KLog::s_stdLoggingEnabled = !KShimLib::getenv("KSHIM_LOG_STD"_ks).empty();
 
 KLog::KLog(KLog::Type t) : m_type(t), m_stream(new KShimLib::stringstream) {}
 
@@ -67,11 +67,11 @@ KLog::~KLog()
             case KLog::Type::Debug: {
                 if (doLog()) {
                     static auto _log = [] {
-                        auto home = KShimLib::getenv(KSTRING("HOME"));
+                        auto home = KShimLib::getenv("HOME"_ks);
                         if (home.empty()) {
-                            home = KShimLib::getenv(KSTRING("USERPROFILE"));
+                            home = KShimLib::getenv("USERPROFILE"_ks);
                         }
-                        const auto logPath = std::filesystem::path(home) / KSTRING(".kshim.log");
+                        const auto logPath = std::filesystem::path(home) / ".kshim.log"_ks;
 #ifdef _WIN32
 #if !defined(__MINGW32__)
                         const auto &_name = logPath;
@@ -170,7 +170,7 @@ KShimLib::string KShimLib::quote(const KShimLib::string_view &arg)
 {
     // based on https://github.com/python/cpython/blob/master/Lib/subprocess.py#L493
     if (arg.empty()) {
-        return KSTRING("\"\"");
+        return KShimLib::string("\"\""_ks);
     }
     bool needsQuote = false;
     for (const auto c : arg) {

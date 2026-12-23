@@ -44,9 +44,9 @@ namespace KShimLib {
 constexpr int version_major = @PROJECT_VERSION_MAJOR@;
 constexpr int version_minor = @PROJECT_VERSION_MINOR@;
 constexpr int version_patch = @PROJECT_VERSION_PATCH@;
-constexpr KShimLib::string_view version(KSTRING("@PROJECT_VERSION@"));
+constexpr KShimLib::string_view version("@PROJECT_VERSION@"_ks);
 constexpr std::string_view exeSuffix("@CMAKE_EXECUTABLE_SUFFIX@");
-constexpr KShimLib::string_view exeSuffixW(KSTRING("@CMAKE_EXECUTABLE_SUFFIX@"));
+constexpr KShimLib::string_view exeSuffixW("@CMAKE_EXECUTABLE_SUFFIX@"_ks);
 
 #ifdef _WIN32
 constexpr auto PayLoadKey = KShimLib::string_view(L"PAYLOAD");

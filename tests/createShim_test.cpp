@@ -86,24 +86,24 @@ int main()
     KLog::setStdLoggingEnabled(true);
 
     const auto kshimgen =
-            (KShimTest::binaryDir() / KSTRING("kshimgen"s)).replace_extension(KShimLib::exeSuffix);
+            (KShimTest::binaryDir() / "kshimgen"_ks).replace_extension(KShimLib::exeSuffix);
 
     const auto dump_args =
-            (KShimTest::binaryDir() / KSTRING("dump_args"s)).replace_extension(KShimLib::exeSuffix);
+            (KShimTest::binaryDir() / "dump_args"_ks).replace_extension(KShimLib::exeSuffix);
 
 
     {
         // test whether the args are correctly passed
         kLog << "Test: args";
         const auto test =
-                (std::filesystem::current_path() / KSTRING("test"s)).replace_extension(KShimLib::exeSuffix);
+                (std::filesystem::current_path() / "test"_ks).replace_extension(KShimLib::exeSuffix);
 
 
         TEST_EQ(KShimLib::run(KShimData(kshimgen),
-                              { KSTRING("--create"s), KSTRING("test"s), dump_args.native() }),
+                              { "--create"_ks, "test"_ks, dump_args.native() }),
                 0);
 
-        TEST_EQ(KShimLib::run(test, { KSTRING("-h"s) }), 0);
+        TEST_EQ(KShimLib::run(test, { "-h"_ks }), 0);
 
         auto args = readArgs();
         TEST_EQ(std::filesystem::path(args[0]).filename(), dump_args.filename());
@@ -114,13 +114,13 @@ int main()
         // test that arg0 is the name of the test
         kLog << "Test: --keep-arg0";
         const auto test =
-                (std::filesystem::current_path() / KSTRING("test2"s)).replace_extension(KShimLib::exeSuffix);
+                (std::filesystem::current_path() / "test2"_ks).replace_extension(KShimLib::exeSuffix);
 
         TEST_EQ(KShimLib::run(KShimData(kshimgen),
-                              { KSTRING("--create"s), KSTRING("test2"s), dump_args.native(),
-                                KSTRING("--keep-argv0"s) }),
+                              { "--create"_ks, "test2"_ks, dump_args.native(),
+                                "--keep-argv0"_ks }),
                 0);
-        TEST_EQ(KShimLib::run(test, { KSTRING("-h"s) }), 0);
+        TEST_EQ(KShimLib::run(test, { "-h"_ks }), 0);
 
         auto args = readArgs();
         TEST_EQ(std::filesystem::path(args[0]), test);
@@ -134,12 +134,12 @@ int main()
         std::string arch;
         while (std::getline(archs, arch, ',')) {
             const KShimLib::string archArg(arch.cbegin(), arch.cend());
-            const auto name = KSTRING("test_"s) + archArg;
+            const auto name = KShimLib::string("test_"_ks) + archArg;
             const auto shim = (std::filesystem::current_path() / name)
                                       .replace_extension(KShimLib::exeSuffix);
             TEST_EQ(KShimLib::run(KShimData(kshimgen),
-                                  { KSTRING("--create"s), name, dump_args.native(),
-                                    KSTRING("--arch"s), archArg }),
+                                  { "--create"_ks, name, dump_args.native(),
+                                    "--arch"_ks, archArg }),
                     0);
             TEST_EQ(readMachine(shim), expectedMachine(arch));
         }
@@ -147,17 +147,17 @@ int main()
         const std::string nativeName = KSHIM_NATIVE_ARCHITECTURE;
         const KShimLib::string nativeArch(nativeName.cbegin(), nativeName.cend());
         const auto native = (std::filesystem::current_path()
-                             / (KSTRING("test_"s) + nativeArch))
+                             / (KShimLib::string("test_"_ks) + nativeArch))
                                     .replace_extension(KShimLib::exeSuffix);
-        TEST_EQ(KShimLib::run(native, { KSTRING("-h"s) }), 0);
+        TEST_EQ(KShimLib::run(native, { "-h"_ks }), 0);
         TEST_EQ(readArgs()[1], "-h");
 
-        const auto unsupported = (std::filesystem::current_path() / KSTRING("test_unsupported"s))
+        const auto unsupported = (std::filesystem::current_path() / "test_unsupported"_ks)
                                          .replace_extension(KShimLib::exeSuffix);
         const bool created = KShimLib::run(KShimData(kshimgen),
-                                           { KSTRING("--create"s), KSTRING("test_unsupported"s),
-                                             dump_args.native(), KSTRING("--arch"s),
-                                             KSTRING("pdp11"s) })
+                                           { "--create"_ks, "test_unsupported"_ks,
+                                             dump_args.native(), "--arch"_ks,
+                                             "pdp11"_ks })
                 == 0;
         TEST_EQ(created, false);
         TEST_EQ(KShimLib::exists(unsupported), false);
@@ -186,7 +186,7 @@ int main()
     {
         kLog << "Test: signals";
         TEST_EQ(KShimLib::run(KShimData(kshimgen),
-                              { KSTRING("--create"s), KSTRING("test_signal"s), "/bin/sh"s }),
+                              { "--create"_ks, "test_signal"_ks, "/bin/sh"s }),
                 0);
         TEST_EQ(KShimLib::run(KShimData("/bin/sh"),
                               { "-c"s, "./test_signal -c 'kill -TERM $$'; exit $?"s }),
@@ -328,21 +328,21 @@ int main()
 
     {
         kLog << "Test: invalid arguments";
-        const auto shim = (std::filesystem::current_path() / KSTRING("test_invalid"s))
+        const auto shim = (std::filesystem::current_path() / "test_invalid"_ks)
                                   .replace_extension(KShimLib::exeSuffix);
         const std::vector<std::vector<KShimLib::string_view>> invalidArgs = {
-            { KSTRING("--unknown") },
+            { "--unknown"_ks },
 #ifndef __APPLE__
-            { KSTRING("--arch"), KSTRING("") },
+            { "--arch"_ks, ""_ks },
 #endif
-            { KSTRING("--env"), KSTRING("KEY") },
-            { KSTRING("--env"), KSTRING("=value") },
-            { KSTRING("--enable-env-override"), KSTRING("--env"), KSTRING("KEY=value") },
-            { KSTRING("--enable-env-override"), KSTRING("--"), KSTRING("arg") },
+            { "--env"_ks, "KEY"_ks },
+            { "--env"_ks, "=value"_ks },
+            { "--enable-env-override"_ks, "--env"_ks, "KEY=value"_ks },
+            { "--enable-env-override"_ks, "--"_ks, "arg"_ks },
         };
         for (const auto &invalid : invalidArgs) {
-            std::vector<KShimLib::string_view> args = { KSTRING("--create"),
-                                                        KSTRING("test_invalid"),
+            std::vector<KShimLib::string_view> args = { "--create"_ks,
+                                                        "test_invalid"_ks,
                                                         dump_args.native() };
             args.insert(args.end(), invalid.cbegin(), invalid.cend());
             TEST_EQ(KShimLib::run(KShimData(kshimgen), args), 1);
