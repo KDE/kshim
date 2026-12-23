@@ -193,6 +193,45 @@ int main()
 
 #ifndef _WIN32
     {
+        kLog << "Test: shims must not start each other in a loop";
+        const auto dir = std::filesystem::current_path() / "test_shim_loop";
+        std::filesystem::remove_all(dir);
+        for (const auto &name : { "a", "b", "c" }) {
+            std::filesystem::create_directories(dir / name);
+        }
+        for (const auto &name : { "a", "b" }) {
+            TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                                  { "--create"s, (dir / name / "loop_tool").native(),
+                                    "loop_tool"s }),
+                    0);
+        }
+        const auto path = KShimLib::getenv("PATH");
+        KShimData data(dir / "a/loop_tool");
+        data.addEnvVar({ "PATH", (dir / "a").native() + ":" + (dir / "b").native() + ":"
+                                     + (dir / "c").native() + ":" + path });
+        const bool startedWithoutTarget = KShimLib::run(data, {}) == 0;
+
+        std::ofstream(dir / "c/loop_tool") << "#!/bin/sh\n"
+                                              "[ -n \"$KSHIM_TEST_RESTARTED\" ] && exit 42\n"
+                                              "export KSHIM_TEST_RESTARTED=1\n"
+                                              "exec loop_tool\n";
+        std::filesystem::permissions(dir / "c/loop_tool", std::filesystem::perms::owner_all);
+        const int result = KShimLib::run(data, {});
+        setenv("PATH", path.data(), true);
+        TEST_EQ(startedWithoutTarget, false);
+        TEST_EQ(result, 42);
+
+        const auto self = dir / "self";
+        const int createdSelf = KShimLib::run(KShimData(kshimgen),
+                                              { "--create"s, self.native(), self.native() });
+        TEST_EQ(createdSelf, 0);
+        const bool startedSelf = KShimLib::run(self, {}) == 0;
+        TEST_EQ(startedSelf, false);
+    }
+#endif
+
+#ifndef _WIN32
+    {
         kLog << "Test: directories in PATH are not executables";
         const auto dir = std::filesystem::current_path() / "test_directory";
         std::filesystem::remove_all(dir);

@@ -30,6 +30,7 @@
 #include <sys/stat.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <algorithm>
 #include <cerrno>
 #include <cstring>
 
@@ -48,6 +49,38 @@
 extern char **environ;
 
 namespace {
+constexpr auto ExecChainKey = "KSHIM_EXEC_CHAIN";
+constexpr size_t MaxExecChainLength = 100;
+
+std::vector<std::string> execChain()
+{
+    auto chain = std::stringstream(KShimLib::getenv(ExecChainKey));
+    std::string line;
+    // exec keeps the pid, a chain with a different pid was inherited from a parent process
+    if (!std::getline(chain, line) || line != std::to_string(getpid())) {
+        return {};
+    }
+    std::vector<std::string> out;
+    while (std::getline(chain, line)) {
+        out.push_back(line);
+    }
+    return out;
+}
+
+void extendExecChain(const std::string &app)
+{
+    auto chain = execChain();
+    if (chain.size() >= MaxExecChainLength) {
+        kLog2(KLog::Type::Fatal) << "KShim: endless loop while starting " << app;
+    }
+    chain.push_back(app);
+    auto value = std::to_string(getpid());
+    for (const auto &entry : chain) {
+        value += "\n" + entry;
+    }
+    setenv(ExecChainKey, value.data(), true);
+}
+
 struct Command
 {
     std::string app;
@@ -163,6 +196,7 @@ int KShimLib::run(const KShimData &data, const std::vector<KShimLib::string_view
 int KShimLib::exec(const KShimData &data, const std::vector<KShimLib::string_view> &args)
 {
     auto command = prepareCommand(data, args);
+    extendExecChain(command.app);
     execve(command.app.data(), command.argv().data(), environ);
     kLog2(KLog::Type::Error) << "KShim: execve: " << strerror(errno);
     return -1;
@@ -181,15 +215,30 @@ KShimLib::string KShimLib::getenv(const KShimLib::string_view &var,
 std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
 {
     auto path_env = std::stringstream(KShimLib::getenv("PATH"));
+    const auto chain = execChain();
+    std::filesystem::path visited;
+    auto visitedPos = chain.crend();
     std::string dir;
     while (std::getline(path_env, dir, ':')) {
         const auto file = std::filesystem::path(dir) / path;
         struct stat sb;
         if (stat(file.string().data(), &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_mode & S_IXUSR
             && !KShimLib::isCurrentBinary(file)) {
-            kLog << "Found: " << file << " for " << path;
-            return file;
+            const auto pos = std::find(chain.crbegin(), chain.crend(), file.native());
+            if (pos == chain.crend()) {
+                kLog << "Found: " << file << " for " << path;
+                return file;
+            }
+            if (pos < visitedPos) {
+                visitedPos = pos;
+                visited = file;
+            }
         }
+    }
+    // the target might have restarted itself through the shim
+    if (!visited.empty()) {
+        kLog << "Found: " << visited << " for " << path;
+        return visited;
     }
     kLog2(KLog::Type::Fatal) << "Failed to locate" << path;
     return {};
