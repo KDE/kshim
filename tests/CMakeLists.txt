@@ -5,7 +5,7 @@ function(add_kshim_test TEST_NAME)
     add_executable(${TEST_NAME}_test ${TEST_NAME}_test.cpp)
     target_link_libraries(${TEST_NAME}_test libkshimgen)
     add_test(Test${TEST_NAME} ${CMAKE_BINARY_DIR}/bin/${TEST_NAME}_test)
-    set_property(TARGET ${TEST_NAME}_test PROPERTY ENVIRONMENT "KSHIM_LOG=1;KSHIM_LOG_STD=1")
+    set_property(TEST Test${TEST_NAME} PROPERTY ENVIRONMENT "KSHIM_LOG=1;KSHIM_LOG_STD=1")
 endfunction()
 
 add_executable(dump_args helper/dump_args.cpp)
