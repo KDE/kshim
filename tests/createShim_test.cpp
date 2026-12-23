@@ -32,6 +32,8 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#else
+#include <sys/stat.h>
 #endif
 
 namespace {
@@ -286,6 +288,25 @@ int main()
         const int result = KShimLib::run(data, {});
         setenv("PATH", path.data(), true);
         TEST_EQ(result, 0);
+    }
+#endif
+
+#ifndef _WIN32
+    {
+        kLog << "Test: shims respect the umask";
+        const auto shim = std::filesystem::current_path() / "test_umask";
+        for (const auto &[mask, expected] : { std::pair<mode_t, mode_t> { 077, 0700 }, { 022, 0755 } }) {
+            std::filesystem::remove(shim);
+            const auto oldMask = umask(mask);
+            const int created = KShimLib::run(KShimData(kshimgen),
+                                              { "--create"s, shim.native(), dump_args.native() });
+            umask(oldMask);
+            TEST_EQ(created, 0);
+            struct stat sb = {};
+            TEST_EQ(stat(shim.c_str(), &sb), 0);
+            const mode_t mode = sb.st_mode & 0777;
+            TEST_EQ(mode, expected);
+        }
     }
 #endif
 

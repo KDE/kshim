@@ -171,7 +171,9 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
     }
 
 #ifndef _WIN32
-    chmod(name.string().data(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
+    const auto mask = umask(0);
+    umask(mask);
+    chmod(name.string().data(), (S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH) & ~mask);
 #ifdef __APPLE__
     const auto codesign = KShimLib::findInPath(std::filesystem::path(KShimLib::string("codesign")));
     const int result = KShimLib::run(KShimData(codesign), { "-s", "-", name.string() });
