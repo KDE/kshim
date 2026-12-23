@@ -335,6 +335,37 @@ int main()
 
 #ifndef _WIN32
     {
+        kLog << "Test: a target can restart itself through the shim";
+        const auto dir = std::filesystem::current_path() / "test_restart";
+        std::filesystem::remove_all(dir);
+        for (const auto &name : { "shims", "first", "second" }) {
+            std::filesystem::create_directories(dir / name);
+        }
+        const auto shim = dir / "shims/restart_tool";
+        const int created = KShimLib::run(KShimData(kshimgen),
+                                          { "--create"s, shim.native(), "restart_tool"s });
+        TEST_EQ(created, 0);
+        std::ofstream(dir / "first/restart_tool")
+                << "#!/bin/sh\n"
+                   "[ \"${1:-0}\" -ge 150 ] && exit 42\n"
+                   "exec restart_tool $((${1:-0} + 1))\n";
+        std::ofstream(dir / "second/restart_tool") << "#!/bin/sh\nexit 1\n";
+        for (const auto &name : { "first", "second" }) {
+            std::filesystem::permissions(dir / name / "restart_tool",
+                                         std::filesystem::perms::owner_all);
+        }
+        const auto path = KShimLib::getenv("PATH");
+        KShimData data(shim);
+        data.addEnvVar({ "PATH", (dir / "shims").native() + ":" + (dir / "first").native() + ":"
+                                     + (dir / "second").native() + ":" + path });
+        const int result = KShimLib::run(data, {});
+        setenv("PATH", path.data(), true);
+        TEST_EQ(result, 42);
+    }
+#endif
+
+#ifndef _WIN32
+    {
         kLog << "Test: creating a shim must not overwrite its target";
         const auto dir = std::filesystem::current_path() / "test_overwrite";
         std::filesystem::remove_all(dir);

@@ -64,6 +64,10 @@ std::vector<std::string> execChain()
     while (std::getline(chain, line)) {
         out.push_back(line);
     }
+    // the last target was not this shim, so a real program ran in between
+    if (out.empty() || !KShimLib::isCurrentBinary(out.back())) {
+        return {};
+    }
     return out;
 }
 
@@ -216,27 +220,15 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
 {
     auto path_env = std::stringstream(KShimLib::getenv("PATH"));
     const auto chain = execChain();
-    std::filesystem::path visited;
-    auto visitedPos = chain.crend();
     std::string dir;
     while (std::getline(path_env, dir, ':')) {
         const auto file = std::filesystem::path(dir) / path;
         if (!KShimLib::findExecutable(file).empty() && !KShimLib::isCurrentBinary(file)) {
-            const auto pos = std::find(chain.crbegin(), chain.crend(), file.native());
-            if (pos == chain.crend()) {
+            if (std::find(chain.cbegin(), chain.cend(), file.native()) == chain.cend()) {
                 kLog << "Found: " << file << " for " << path;
                 return file;
             }
-            if (pos < visitedPos) {
-                visitedPos = pos;
-                visited = file;
-            }
         }
-    }
-    // the target might have restarted itself through the shim
-    if (!visited.empty()) {
-        kLog << "Found: " << visited << " for " << path;
-        return visited;
     }
     kLog2(KLog::Type::Fatal) << "Failed to locate" << path;
     return {};
