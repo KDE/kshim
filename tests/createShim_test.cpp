@@ -162,6 +162,24 @@ int main()
 
 #ifndef _WIN32
     {
+        kLog << "Test: arguments that are not valid UTF-8";
+        TEST_EQ(KShimLib::run(KShimData(kshimgen),
+                              { "--create"s, "test_encoding"s, "/bin/sh"s, "--"s, "-c"s,
+                                "[ \"$1\" = \"$(printf 'caf\\351')\" ]"s, "sh"s, "caf\xe9"s }),
+                0);
+        const auto shim = std::filesystem::current_path() / "test_encoding";
+        TEST_EQ(KShimLib::run(shim, {}), 0);
+        setenv("KSHIM_LOG", "1", true);
+        setenv("KSHIM_LOG_STD", "1", true);
+        const int resultWithLog = KShimLib::run(shim, {});
+        unsetenv("KSHIM_LOG");
+        unsetenv("KSHIM_LOG_STD");
+        TEST_EQ(resultWithLog, 0);
+    }
+#endif
+
+#ifndef _WIN32
+    {
         kLog << "Test: signals";
         TEST_EQ(KShimLib::run(KShimData(kshimgen),
                               { KSTRING("--create"s), KSTRING("test_signal"s), "/bin/sh"s }),

@@ -66,7 +66,9 @@ KShimData::KShimData(const std::vector<uint8_t> &payLoad)
         data = json::from_ubjson(payLoad.cbegin(), payLoad.cend());
         break;
     }
-    kLog << "Json Data: " << data.dump(4);
+    if (KLog::loggingEnabled()) {
+        kLog << "Json Data: " << data.dump(4, ' ', false, json::error_handler_t::replace);
+    }
     m_app = std::filesystem::path(data["app"].get<KShimLib::string>());
     m_args = data["args"].get<std::vector<KShimLib::string>>();
     m_env = data["env"].get<std::vector<std::pair<KShimLib::string, KShimLib::string>>>();
