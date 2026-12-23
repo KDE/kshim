@@ -2,7 +2,7 @@
 
 ```
 > kshimgen
-KShimgen 0.6.0:
+KShimgen 1.0.0:
 --create shim target                    Create a shim
 --env key=val                           additional environment variables for the shim
 --enable-env-override                   whether to allow overriding the target with the env var KSHIM_shim
