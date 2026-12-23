@@ -312,6 +312,29 @@ int main()
 
 #ifndef _WIN32
     {
+        kLog << "Test: only executable files next to the shim are used as target";
+        const auto dir = std::filesystem::current_path() / "test_adjacent";
+        std::filesystem::remove_all(dir);
+        std::filesystem::create_directories(dir / "directory/dump_args");
+        std::filesystem::create_directories(dir / "file");
+        std::ofstream(dir / "file/dump_args") << "not executable";
+        const auto path = KShimLib::getenv("PATH");
+        for (const auto &name : { "directory", "file" }) {
+            const auto shim = dir / name / "shim";
+            const int created = KShimLib::run(KShimData(kshimgen),
+                                              { "--create"s, shim.native(), "dump_args"s });
+            TEST_EQ(created, 0);
+            KShimData data(shim);
+            data.addEnvVar({ "PATH", KShimTest::binaryDir().native() });
+            const int result = KShimLib::run(data, {});
+            setenv("PATH", path.data(), true);
+            TEST_EQ(result, 0);
+        }
+    }
+#endif
+
+#ifndef _WIN32
+    {
         kLog << "Test: creating a shim must not overwrite its target";
         const auto dir = std::filesystem::current_path() / "test_overwrite";
         std::filesystem::remove_all(dir);

@@ -221,9 +221,7 @@ std::filesystem::path KShimLib::findInPath(const std::filesystem::path &path)
     std::string dir;
     while (std::getline(path_env, dir, ':')) {
         const auto file = std::filesystem::path(dir) / path;
-        struct stat sb;
-        if (stat(file.string().data(), &sb) == 0 && S_ISREG(sb.st_mode) && sb.st_mode & S_IXUSR
-            && !KShimLib::isCurrentBinary(file)) {
+        if (!KShimLib::findExecutable(file).empty() && !KShimLib::isCurrentBinary(file)) {
             const auto pos = std::find(chain.crbegin(), chain.crend(), file.native());
             if (pos == chain.crend()) {
                 kLog << "Found: " << file << " for " << path;
@@ -252,5 +250,8 @@ bool KShimLib::exists(const std::filesystem::path &path)
 
 std::filesystem::path KShimLib::findExecutable(const std::filesystem::path &path)
 {
-    return KShimLib::exists(path) ? path : std::filesystem::path();
+    struct stat sb;
+    const bool executable = stat(path.string().data(), &sb) == 0 && S_ISREG(sb.st_mode)
+            && sb.st_mode & S_IXUSR;
+    return executable ? path : std::filesystem::path();
 }
