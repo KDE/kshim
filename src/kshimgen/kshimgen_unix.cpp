@@ -22,114 +22,10 @@
     OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
     SUCH DAMAGE.
 */
-#include "kshimgen_p.h"
+#include "kshimgen_unix_p.h"
 
-#include <array>
 #include <cstddef>
 #include <cstring>
-
-#ifdef __APPLE__
-#include <libkern/OSByteOrder.h>
-#include <mach-o/fat.h>
-#include <mach-o/loader.h>
-#else
-#include <elf.h>
-#endif
-
-namespace {
-struct Section
-{
-    uint64_t offset;
-    uint64_t size;
-};
-
-template<typename T>
-T read(std::span<const char> data, uint64_t offset)
-{
-    if (offset > data.size() || data.size() - offset < sizeof(T)) {
-        kLog2(KLog::Type::Error) << "Failed to parse the shim binary";
-        exit(1);
-    }
-    T out;
-    std::memcpy(&out, data.data() + offset, sizeof(T));
-    return out;
-}
-
-#ifdef __APPLE__
-void findSections(std::span<const char> data, uint64_t start, std::vector<Section> &out)
-{
-    const auto header = read<mach_header_64>(data, start);
-    if (header.magic != MH_MAGIC_64) {
-        return;
-    }
-    uint64_t offset = start + sizeof(header);
-    for (uint32_t i = 0; i < header.ncmds; ++i) {
-        const auto command = read<load_command>(data, offset);
-        if (command.cmd == LC_SEGMENT_64) {
-            const auto segment = read<segment_command_64>(data, offset);
-            for (uint32_t j = 0; j < segment.nsects; ++j) {
-                const auto section =
-                        read<section_64>(data, offset + sizeof(segment) + j * sizeof(section_64));
-                if (std::strncmp(section.segname, KShimPayLoadSegment, sizeof(section.segname)) == 0
-                    && std::strncmp(section.sectname, KShimPayLoadSection, sizeof(section.sectname))
-                            == 0) {
-                    out.push_back({ start + section.offset, section.size });
-                }
-            }
-        }
-        offset += command.cmdsize;
-    }
-}
-
-std::vector<Section> findSections(std::span<const char> data)
-{
-    std::vector<Section> out;
-    const auto header = read<fat_header>(data, 0);
-    if (OSSwapBigToHostInt32(header.magic) != FAT_MAGIC) {
-        findSections(data, 0, out);
-        return out;
-    }
-    for (uint32_t i = 0; i < OSSwapBigToHostInt32(header.nfat_arch); ++i) {
-        const auto arch = read<fat_arch>(data, sizeof(header) + i * sizeof(fat_arch));
-        findSections(data, OSSwapBigToHostInt32(arch.offset), out);
-    }
-    return out;
-}
-#else
-template<typename ElfHeader, typename SectionHeader>
-std::vector<Section> findElfSections(std::span<const char> data)
-{
-    const auto header = read<ElfHeader>(data, 0);
-    auto readSection = [&](uint64_t index) {
-        return read<SectionHeader>(data, header.e_shoff + index * header.e_shentsize);
-    };
-    const uint64_t names = readSection(header.e_shstrndx).sh_offset;
-    std::vector<Section> out;
-    for (uint64_t i = 0; i < header.e_shnum; ++i) {
-        const auto section = readSection(i);
-        if (section.sh_type != SHT_PROGBITS) {
-            continue;
-        }
-        using Name = std::array<char, sizeof(KShimPayLoadSection)>;
-        const auto name = read<Name>(data, names + section.sh_name);
-        if (std::memcmp(name.data(), KShimPayLoadSection, name.size()) == 0) {
-            out.push_back({ section.sh_offset, section.sh_size });
-        }
-    }
-    return out;
-}
-
-std::vector<Section> findSections(std::span<const char> data)
-{
-    const auto ident = read<std::array<char, EI_NIDENT>>(data, 0);
-    if (std::memcmp(ident.data(), ELFMAG, SELFMAG) != 0) {
-        return { };
-    }
-    return ident[EI_CLASS] == ELFCLASS64 ? findElfSections<Elf64_Ehdr, Elf64_Shdr>(data)
-                                         : findElfSections<Elf32_Ehdr, Elf32_Shdr>(data);
-}
-#endif
-}
 
 void KShimGenPrivate::patchBinary(std::span<char> dataOut, std::span<const uint8_t> payload)
 {
@@ -138,7 +34,7 @@ void KShimGenPrivate::patchBinary(std::span<char> dataOut, std::span<const uint8
                                  << " bytes, a shim can only store " << KShimLib::DataStorageSize;
         exit(1);
     }
-    const auto sections = findSections(dataOut);
+    const auto sections = KShimGenPrivate::findSections(dataOut);
     // mac universal binaries contain one section per architecture
     if (sections.size() != KSHIM_MULTI_ARCH_COUNT) {
         kLog2(KLog::Type::Error) << "Expected " << KSHIM_MULTI_ARCH_COUNT
