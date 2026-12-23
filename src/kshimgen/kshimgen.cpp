@@ -189,38 +189,35 @@ bool writeBinary(const std::filesystem::path &name, const KShimData &shimData,
 }
 
 bool KShimGen::createShim(const KShimLib::string_view &appName, const std::filesystem::path &target,
-                          const std::vector<KShimLib::string_view> &args,
-                          const std::vector<KShimLib::string_view> &_env, bool createGuiApplication,
-                          bool enableEnvOverride, bool keepArg0,
-                          [[maybe_unused]] const KShimLib::string_view &architecture)
+                          const ShimOptions &options)
 {
     std::string arch;
 #ifndef __APPLE__
-    if (!architecture.empty()) {
-        arch = normaliseArchitecture(architecture);
+    if (!options.architecture.empty()) {
+        arch = normaliseArchitecture(options.architecture);
         if (arch == KSHIM_NATIVE_ARCHITECTURE) {
             arch.clear();
         } else if (!cmrc::KShimEmbeddeResource::get_filesystem().is_directory("shims/" + arch)) {
-            kLog2(KLog::Type::Error) << "Unsupported architecture: " << architecture
+            kLog2(KLog::Type::Error) << "Unsupported architecture: " << options.architecture
                                      << ", available: " << availableArchitectures();
             return false;
         }
     }
 #endif
     std::vector<std::pair<KShimLib::string_view, KShimLib::string_view>> env;
-    env.reserve(_env.size());
-    for (const auto &e : _env) {
+    env.reserve(options.env.size());
+    for (const auto &e : options.env) {
         const auto pos = e.find('=');
         env.push_back({ e.substr(0, pos), e.substr(pos + 1) });
     }
     const auto outApp = normaliseApplicationName(appName);
     KShimData shimData;
     shimData.setApp(target);
-    shimData.setArgs(args);
+    shimData.setArgs(options.args);
     shimData.setEnv(env);
-    shimData.setEnvOverrideEnabled(enableEnvOverride);
-    shimData.setKeepArgv0Enabled(keepArg0);
-    std::vector<char> binary = readBinary(createGuiApplication, arch);
+    shimData.setEnvOverrideEnabled(options.enableEnvOverride);
+    shimData.setKeepArgv0Enabled(options.keepArgv0);
+    std::vector<char> binary = readBinary(options.createGuiApplication, arch);
     if (!binary.empty()) {
         return writeBinary(outApp, shimData, std::move(binary));
     }
@@ -322,8 +319,13 @@ int KShimGen::main(const std::vector<KShimLib::string_view> &args)
         }
     }
     if (!target.empty()) {
-        return KShimGen::createShim(app, target, arguments, env, gui, enableEnvOverride, keepArgv0,
-                                    architecture)
+        return KShimGen::createShim(app, target,
+                                    { .args = arguments,
+                                      .env = env,
+                                      .createGuiApplication = gui,
+                                      .enableEnvOverride = enableEnvOverride,
+                                      .keepArgv0 = keepArgv0,
+                                      .architecture = architecture })
                 ? 0
                 : -1;
     }

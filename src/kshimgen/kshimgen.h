@@ -29,11 +29,18 @@
 
 namespace KShimGen {
 int main(const std::vector<KShimLib::string_view> &args);
+
+struct ShimOptions
+{
+    std::vector<KShimLib::string_view> args = {};
+    std::vector<KShimLib::string_view> env = {};
+    bool createGuiApplication = false;
+    bool enableEnvOverride = false;
+    bool keepArgv0 = false;
+    KShimLib::string_view architecture = {};
+};
 bool createShim(const KShimLib::string_view &appName, const std::filesystem::path &target,
-                const std::vector<KShimLib::string_view> &args,
-                const std::vector<KShimLib::string_view> &env, bool createGuiApplication,
-                bool enableEnvOverride, bool keepArg0,
-                const KShimLib::string_view &architecture = {});
+                const ShimOptions &options);
 }
 
 #endif // KSHIMGEN_H

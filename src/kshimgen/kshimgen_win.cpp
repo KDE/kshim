@@ -189,6 +189,9 @@ void updateIcon(const std::filesystem::path &src, const std::filesystem::path &d
 
 void setPayload(const std::filesystem::path &dest, const std::vector<uint8_t> &payload)
 {
-    updateResources(dest, { { (void *)payload.data(), payload.size(), KShimLib::PayLoadKey.data(), KShimLib::PayloadCategory.data() } });
+    updateResources(dest, { { .resourceLock = const_cast<uint8_t *>(payload.data()),
+                              .size = payload.size(),
+                              .id = KShimLib::PayLoadKey.data(),
+                              .type = KShimLib::PayloadCategory.data() } });
 }
 }
