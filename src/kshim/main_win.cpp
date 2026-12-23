@@ -46,7 +46,7 @@ int _main()
     const auto handle = FindResourceW(nullptr, KShimLib::PayLoadKey.data(), KShimLib::PayloadCategory.data());
     const auto payload = static_cast<uint8_t *>(LockResource(LoadResource(nullptr, handle)));
 
-    return KShim::main({ payload, payload + SizeofResource(nullptr, handle) }, args);
+    return KShim::main({ payload, SizeofResource(nullptr, handle) }, args);
 }
 
 int main()

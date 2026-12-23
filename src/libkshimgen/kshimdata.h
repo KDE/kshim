@@ -29,6 +29,7 @@
 #include "kshim.h"
 
 #include <cstdint>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -46,7 +47,7 @@ class KShimData
 public:
     KShimData() = default;
     KShimData(const std::filesystem::path &app);
-    KShimData(const std::vector<uint8_t> &payLoad);
+    KShimData(std::span<const uint8_t> payLoad);
 
     std::filesystem::path app() const;
     std::filesystem::path appAbs() const;

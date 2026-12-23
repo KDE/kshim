@@ -26,14 +26,16 @@
 #include "kshim.h"
 #include "kshimdata.h"
 
+#include <span>
+
 namespace KShimGenPrivate {
 /***
  * Updat the icon in dest with the icons from src
  */
 void updateIcon(const std::filesystem::path &src, const std::filesystem::path &dest);
 #ifdef _WIN32
-void setPayload(const std::filesystem::path &dest, const std::vector<uint8_t> &payload);
+void setPayload(const std::filesystem::path &dest, std::span<const uint8_t> payload);
 #else
-void patchBinary(std::vector<char> &dataOut, const std::vector<uint8_t> &payload);
+void patchBinary(std::span<char> dataOut, std::span<const uint8_t> payload);
 #endif
 }

@@ -187,7 +187,7 @@ void updateIcon(const std::filesystem::path &src, const std::filesystem::path &d
     }
 }
 
-void setPayload(const std::filesystem::path &dest, const std::vector<uint8_t> &payload)
+void setPayload(const std::filesystem::path &dest, std::span<const uint8_t> payload)
 {
     updateResources(dest, { { .resourceLock = const_cast<uint8_t *>(payload.data()),
                               .size = payload.size(),

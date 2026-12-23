@@ -38,10 +38,10 @@ using namespace nlohmann;
 
 KShimData::KShimData(const std::filesystem::path &app) : m_app(app) { }
 
-KShimData::KShimData(const std::vector<uint8_t> &payLoad)
+KShimData::KShimData(std::span<const uint8_t> payLoad)
 {
     kLog << "PayLoad Size: " << payLoad.size();
-    json data = json::from_msgpack(payLoad.cbegin(), payLoad.cend());
+    json data = json::from_msgpack(payLoad.begin(), payLoad.end());
     if (KLog::loggingEnabled()) {
         kLog << "Json Data: " << data.dump(4, ' ', false, json::error_handler_t::replace);
     }

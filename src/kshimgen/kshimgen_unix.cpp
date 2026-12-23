@@ -44,7 +44,7 @@ struct Section
 };
 
 template<typename T>
-T read(const std::vector<char> &data, uint64_t offset)
+T read(std::span<const char> data, uint64_t offset)
 {
     if (offset > data.size() || data.size() - offset < sizeof(T)) {
         kLog2(KLog::Type::Error) << "Failed to parse the shim binary";
@@ -56,7 +56,7 @@ T read(const std::vector<char> &data, uint64_t offset)
 }
 
 #ifdef __APPLE__
-void findSections(const std::vector<char> &data, uint64_t start, std::vector<Section> &out)
+void findSections(std::span<const char> data, uint64_t start, std::vector<Section> &out)
 {
     const auto header = read<mach_header_64>(data, start);
     if (header.magic != MH_MAGIC_64) {
@@ -81,7 +81,7 @@ void findSections(const std::vector<char> &data, uint64_t start, std::vector<Sec
     }
 }
 
-std::vector<Section> findSections(const std::vector<char> &data)
+std::vector<Section> findSections(std::span<const char> data)
 {
     std::vector<Section> out;
     const auto header = read<fat_header>(data, 0);
@@ -97,7 +97,7 @@ std::vector<Section> findSections(const std::vector<char> &data)
 }
 #else
 template<typename ElfHeader, typename SectionHeader>
-std::vector<Section> findElfSections(const std::vector<char> &data)
+std::vector<Section> findElfSections(std::span<const char> data)
 {
     const auto header = read<ElfHeader>(data, 0);
     auto readSection = [&](uint64_t index) {
@@ -119,7 +119,7 @@ std::vector<Section> findElfSections(const std::vector<char> &data)
     return out;
 }
 
-std::vector<Section> findSections(const std::vector<char> &data)
+std::vector<Section> findSections(std::span<const char> data)
 {
     const auto ident = read<std::array<char, EI_NIDENT>>(data, 0);
     if (std::memcmp(ident.data(), ELFMAG, SELFMAG) != 0) {
@@ -131,7 +131,7 @@ std::vector<Section> findSections(const std::vector<char> &data)
 #endif
 }
 
-void KShimGenPrivate::patchBinary(std::vector<char> &dataOut, const std::vector<uint8_t> &payload)
+void KShimGenPrivate::patchBinary(std::span<char> dataOut, std::span<const uint8_t> payload)
 {
     if (payload.size() > KShimLib::DataStorageSize) {
         kLog2(KLog::Type::Error) << "The target, arguments and environment need " << payload.size()

@@ -42,5 +42,7 @@ int main(int argc, char *argv[])
         args[i] = argv[i];
     }
 
-    return KShim::main({ StartupCommand.cmd, StartupCommand.cmd + StartupCommand.size }, args);
+    const std::vector<uint8_t> payload(StartupCommand.cmd,
+                                       StartupCommand.cmd + StartupCommand.size);
+    return KShim::main(payload, args);
 }

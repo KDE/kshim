@@ -27,8 +27,11 @@
 
 #include "kshim.h"
 
+#include <cstdint>
+#include <span>
+
 namespace KShim {
-int main(const std::vector<uint8_t> &payload, const std::vector<KShimLib::string_view> &args);
+int main(std::span<const uint8_t> payload, const std::vector<KShimLib::string_view> &args);
 }
 
 #endif // KSHIM_MAIN_H

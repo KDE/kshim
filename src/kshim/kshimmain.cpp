@@ -25,7 +25,7 @@
 #include "kshimmain.h"
 #include "kshimdata.h"
 
-int KShim::main(const std::vector<uint8_t> &payload, const std::vector<KShimLib::string_view> &args)
+int KShim::main(std::span<const uint8_t> payload, const std::vector<KShimLib::string_view> &args)
 {
     // crop the shim name from the args
     const auto tmp = std::vector<KShimLib::string_view>(args.cbegin() + 1, args.cend());
